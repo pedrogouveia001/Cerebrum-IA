@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Principal - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="dashboard-wrapper">
+                <!-- Header of Dashboard -->
+                <div class="dashboard-header-panel">
+                    <div class="welcome-text-group">
+                        <h1 class="welcome-title" id="welcome-title">Olá!</h1>
+                        <p class="welcome-subtitle">Bem-vindo ao seu ambiente de estudos adaptativo com Inteligência Artificial.</p>
+                    </div>
+                    
+                    <!-- Active Concurso Switcher -->
+                    <div class="concurso-switcher-card">
+                        <label class="switcher-label"><i class="fa-solid fa-graduation-cap"></i> Concurso Ativo:</label>
+                        <div class="dropdown-container">
+                            <button class="dropdown-btn" id="concurso-selector-btn">
+                                Carregando...
+                                <i class="fa-solid fa-chevron-down dropdown-arrow"></i>
+                            </button>
+                            <div class="dropdown-menu" id="concurso-dropdown-menu">
+                                <!-- Concurso items injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Stats Cards Grid -->
+                <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                    <div class="stat-card stat-total-cards">
+                        <div class="stat-icon-wrapper bg-blue">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stat-total-cards-val">0</span>
+                            <span class="stat-label">Total de Questões</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-card stat-pending-cards">
+                        <div class="stat-icon-wrapper" id="pending-icon-wrapper">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stat-pending-cards-val">0</span>
+                            <span class="stat-label">Questões Pendentes</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card stat-total-concepts">
+                        <div class="stat-icon-wrapper bg-blue" style="background-color: rgba(168, 85, 247, 0.15); color: #a855f7;">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stat-total-concepts-val">0</span>
+                            <span class="stat-label">Total de Conceitos</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-card stat-pending-concepts">
+                        <div class="stat-icon-wrapper" id="pending-concepts-icon-wrapper" style="background-color: rgba(236, 72, 153, 0.15); color: #ec4899;">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stat-pending-concepts-val">0</span>
+                            <span class="stat-label">Conceitos Pendentes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Study Action Button -->
+                <div class="study-action-bar" id="study-action-bar" style="display: none;">
+                    <!-- Study button or all-done banner injected dynamically -->
+                </div>
+
+                <!-- IA Learning Analytics Panel -->
+                <div class="analytics-panel">
+                    <h2 class="panel-title"><i class="fa-solid fa-brain-circuit"></i> Diagnóstico de Retenção da IA</h2>
+                    <p class="panel-subtitle">Métricas preditivas calculadas pelo processamento comportamental do seu histórico de revisões.</p>
+                    
+                    <div class="metrics-container" id="metrics-container">
+                        <!-- Table or no-metrics box injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Gerenciar Concursos Panel -->
+                <div class="analytics-panel" style="margin-top: 2rem;">
+                    <h2 class="panel-title"><i class="fa-solid fa-folder-gear"></i> Gerenciar Concursos</h2>
+                    <p class="panel-subtitle">Crie novos concursos ou exclua os existentes (esta ação excluirá permanentemente todos os cartões e matérias vinculados).</p>
+                    
+                    <div class="concursos-management-grid">
+                        <!-- Criar Concurso Card -->
+                        <div class="management-card">
+                            <h3 class="management-card-title"><i class="fa-solid fa-circle-plus color-success"></i> Criar Concurso</h3>
+                            <form class="auth-form" id="create-concurso-form">
+                                <div class="form-group">
+                                    <label for="concurso_nome" class="form-label">Nome do Concurso</label>
+                                    <input type="text" id="concurso_nome" class="form-input" placeholder="Ex: Caixa 2026" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="concurso_descricao" class="form-label">Descrição</label>
+                                    <input type="text" id="concurso_descricao" class="form-input" placeholder="Ex: Técnico Bancário Novo">
+                                </div>
+                                <button type="submit" class="auth-btn btn-success" id="submit-create-concurso-btn">
+                                    <i class="fa-solid fa-plus"></i> Criar Concurso
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <!-- Excluir Concurso Card -->
+                        <div class="management-card">
+                            <h3 class="management-card-title"><i class="fa-solid fa-trash-can color-danger"></i> Excluir Concurso</h3>
+                            <form class="auth-form" id="delete-concurso-form">
+                                <div class="form-group">
+                                    <label for="delete_concurso_id" class="form-label">Selecionar Concurso</label>
+                                    <select id="delete_concurso_id" class="form-input" required>
+                                        <option value="" disabled selected>Escolha o concurso para exclusão...</option>
+                                        <!-- Concursos injected dynamically -->
+                                    </select>
+                                </div>
+                                <button type="submit" class="auth-btn btn-danger" id="submit-delete-concurso-btn">
+                                    <i class="fa-solid fa-trash"></i> Excluir Concurso
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        // Setup dropdown interaction
+        const dropdownBtn = document.getElementById('concurso-selector-btn');
+        const dropdownMenu = document.getElementById('concurso-dropdown-menu');
+        
+        dropdownBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dropdownMenu.classList.toggle('show');
+        });
+        
+        document.addEventListener('click', () => {
+            dropdownMenu.classList.remove('show');
+        });
+
+        // Load Dashboard Data
+        function loadDashboard() {
+            if (!currentUser) return;
+
+            document.getElementById('welcome-title').innerText = `Olá, ${currentUser.username}!`;
+
+            if (invoke) {
+                invoke('get_dashboard', { userId: currentUser.id })
+                    .then(data => {
+                        renderConcursos(data.concursos, data.active_concurso);
+                        renderStats(data.total_cards, data.cards_pendentes, data.total_conceitos, data.conceitos_pendentes, data.active_concurso);
+                        renderMetrics(data.metrics);
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao carregar painel: ' + err, 'danger');
+                    });
+            }
+        }
+
+        function renderConcursos(concursos, activeConcurso) {
+            // Render active button label
+            if (activeConcurso) {
+                dropdownBtn.innerHTML = `${activeConcurso.nome} <i class="fa-solid fa-chevron-down dropdown-arrow"></i>`;
+                currentUser.active_concurso_id = activeConcurso.id;
+                localStorage.setItem('cerebrum_user', JSON.stringify(currentUser));
+            } else {
+                dropdownBtn.innerHTML = `Selecionar Concurso <i class="fa-solid fa-chevron-down dropdown-arrow"></i>`;
+            }
+
+            // Dropdown items
+            let itemsHtml = '';
+            concursos.forEach(c => {
+                const isActive = activeConcurso && c.id === activeConcurso.id;
+                itemsHtml += `
+                    <a href="#" class="dropdown-item ${isActive ? 'active' : ''}" onclick="switchConcurso(${c.id}, '${c.nome}')">
+                        ${c.nome}
+                    </a>
+                `;
+            });
+            dropdownMenu.innerHTML = itemsHtml;
+
+            // Delete Concurso select dropdown options
+            const deleteSelect = document.getElementById('delete_concurso_id');
+            let optionsHtml = '<option value="" disabled selected>Escolha o concurso para exclusão...</option>';
+            concursos.forEach(c => {
+                optionsHtml += `<option value="${c.id}">${c.nome}</option>`;
+            });
+            deleteSelect.innerHTML = optionsHtml;
+        }
+
+        function switchConcurso(concursoId, name) {
+            if (invoke) {
+                invoke('switch_concurso', { userId: currentUser.id, concursoId })
+                    .then(() => {
+                        currentUser.active_concurso_id = concursoId;
+                        localStorage.setItem('cerebrum_user', JSON.stringify(currentUser));
+                        setFlashMessage(`Alternado para o concurso: ${name}`, 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao alterar concurso: ' + err, 'danger');
+                    });
+            }
+        }
+
+        function renderStats(total, pending, totalConceitos, pendingConceitos, activeConcurso) {
+            document.getElementById('stat-total-cards-val').innerText = total;
+            document.getElementById('stat-pending-cards-val').innerText = pending;
+            document.getElementById('stat-total-concepts-val').innerText = totalConceitos;
+            document.getElementById('stat-pending-concepts-val').innerText = pendingConceitos;
+
+            const iconWrapper = document.getElementById('pending-icon-wrapper');
+            if (pending > 0) {
+                iconWrapper.className = 'stat-icon-wrapper bg-orange';
+            } else {
+                iconWrapper.className = 'stat-icon-wrapper bg-green';
+            }
+
+            const conceptsIconWrapper = document.getElementById('pending-concepts-icon-wrapper');
+            if (pendingConceitos > 0) {
+                conceptsIconWrapper.style.backgroundColor = 'rgba(236, 72, 153, 0.15)';
+                conceptsIconWrapper.style.color = '#ec4899';
+            } else {
+                conceptsIconWrapper.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                conceptsIconWrapper.style.color = 'var(--color-success)';
+            }
+
+            const studyBar = document.getElementById('study-action-bar');
+            if (activeConcurso) {
+                studyBar.style.display = 'block';
+                studyBar.innerHTML = `
+                    <div class="study-launch-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; width: 100%;">
+                        <div class="launch-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 1.2rem; box-shadow: var(--shadow-card);">
+                            <div class="launch-card-header">
+                                <div style="width: 70px; height: 70px; border-radius: 50%; background-color: rgba(59, 130, 246, 0.15); display: flex; justify-content: center; align-items: center; margin: 0 auto 1rem;">
+                                    <i class="fa-solid fa-graduation-cap" style="font-size: 2.2rem; color: var(--color-info);"></i>
+                                </div>
+                                <h3 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 0.5rem;">Estudo Prático (Questões)</h3>
+                                <p style="color: var(--text-muted); font-size: 0.95rem;">Pratique resolvendo questões e testando seus conhecimentos.</p>
+                            </div>
+                            ${pending > 0 ? `
+                                <a href="study.html" class="study-launch-btn btn-pulse" style="width: 100%; justify-content: center;">
+                                    Estudar Questões (${pending}) <i class="fa-solid fa-circle-play"></i>
+                                </a>
+                            ` : `
+                                <a href="study.html" class="study-launch-btn" style="width: 100%; justify-content: center; background-color: rgba(16, 185, 129, 0.15); color: var(--color-success); box-shadow: none;">
+                                    <i class="fa-solid fa-circle-check"></i> Tudo revisado!
+                                </a>
+                            `}
+                        </div>
+                        <div class="launch-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 2rem; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 1.2rem; box-shadow: var(--shadow-card);">
+                            <div class="launch-card-header">
+                                <div style="width: 70px; height: 70px; border-radius: 50%; background-color: rgba(168, 85, 247, 0.15); display: flex; justify-content: center; align-items: center; margin: 0 auto 1rem;">
+                                    <i class="fa-solid fa-lightbulb" style="font-size: 2.2rem; color: #a855f7;"></i>
+                                </div>
+                                <h3 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 0.5rem;">Estudo Teórico (Conceitos)</h3>
+                                <p style="color: var(--text-muted); font-size: 0.95rem;">Revise conceitos teóricos extraídos dos PDFs com Spaced Repetition.</p>
+                            </div>
+                            ${pendingConceitos > 0 ? `
+                                <a href="conceitos.html" class="study-launch-btn btn-pulse" style="width: 100%; justify-content: center; background-color: #a855f7; box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);">
+                                    Estudar Conceitos (${pendingConceitos}) <i class="fa-solid fa-circle-play"></i>
+                                </a>
+                            ` : `
+                                <a href="conceitos.html" class="study-launch-btn" style="width: 100%; justify-content: center; background-color: rgba(16, 185, 129, 0.15); color: var(--color-success); box-shadow: none;">
+                                    <i class="fa-solid fa-circle-check"></i> Tudo revisado!
+                                </a>
+                            `}
+                        </div>
+                    </div>
+                `;
+            } else {
+                studyBar.style.display = 'none';
+            }
+        }
+
+        function renderMetrics(metrics) {
+            const container = document.getElementById('metrics-container');
+            
+            if (metrics && metrics.length > 0) {
+                let rowsHtml = '';
+                metrics.forEach(m => {
+                    const progressVal = Math.round(m.taxa_esquecimento_atual * 100);
+                    let color = 'var(--color-success)';
+                    if (m.taxa_esquecimento_atual > 0.4) color = 'var(--color-danger)';
+                    else if (m.taxa_esquecimento_atual > 0.2) color = 'var(--color-warning)';
+
+                    let statusBadge = '';
+                    if (m.modificador_peso_ia > 1.2) {
+                        statusBadge = '<span class="status-badge status-danger"><i class="fa-solid fa-triangle-exclamation"></i> Zona de Risco</span>';
+                    } else if (m.taxa_esquecimento_atual > 0.3) {
+                        statusBadge = '<span class="status-badge status-warning"><i class="fa-solid fa-circle-exclamation"></i> Atenção</span>';
+                    } else {
+                        statusBadge = '<span class="status-badge status-success"><i class="fa-solid fa-circle-check"></i> Estabilizado</span>';
+                    }
+
+                    const isHighWeight = m.modificador_peso_ia > 1.1;
+
+                    rowsHtml += `
+                        <tr>
+                            <td class="font-bold">${m.materia_nome}</td>
+                            <td>
+                                <div class="bar-progress-container">
+                                    <div class="bar-progress" style="width: ${progressVal}%; background-color: ${color}"></div>
+                                    <span class="progress-label">${progressVal}%</span>
+                                </div>
+                            </td>
+                            <td>${m.tempo_medio_resposta.toFixed(2)}s</td>
+                            <td>
+                                <span class="badge-weight ${isHighWeight ? 'weight-high' : 'weight-normal'}">
+                                    ${m.modificador_peso_ia.toFixed(2)}x
+                                </span>
+                            </td>
+                            <td>${statusBadge}</td>
+                        </tr>
+                    `;
+                });
+
+                container.innerHTML = `
+                    <div class="table-responsive">
+                        <table class="metrics-table" id="ia-metrics-table">
+                            <thead>
+                                <tr>
+                                    <th>Matéria / Disciplina</th>
+                                    <th>Taxa de Esquecimento</th>
+                                    <th>Tempo Médio de Resposta</th>
+                                    <th>Peso do Balanceador IA</th>
+                                    <th>Status de Retenção</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="ia-action-info-box">
+                        <div class="info-icon-wrapper">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div class="info-text-wrapper">
+                            <h4 class="info-title">Ação do Balanceador Inteligente</h4>
+                            <p class="info-desc">Matérias na <strong>Zona de Risco</strong> (alta taxa de esquecimento ou longos tempos de hesitação) recebem um multiplicador de carga. A IA reduzirá o espaçamento e injetará mais cartões delas na fila para reforçar a memorização das suas fraquezas.</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="no-metrics-box">
+                        <i class="fa-solid fa-database no-data-icon"></i>
+                        <p class="no-data-text">Nenhuma métrica de aprendizado computada ainda. Faça sua primeira sessão de estudos para a IA iniciar a calibração de dados!</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Criar Concurso Form Submission
+        document.getElementById('create-concurso-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nome = document.getElementById('concurso_nome').value.trim();
+            const descricao = document.getElementById('concurso_descricao').value.trim();
+            const submitBtn = document.getElementById('submit-create-concurso-btn');
+
+            submitBtn.disabled = true;
+            
+            if (invoke) {
+                invoke('create_concurso', { userId: currentUser.id, nome, descricao })
+                    .then(() => {
+                        setFlashMessage(`Concurso "${nome}" criado e selecionado!`, 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao criar concurso: ' + err, 'danger');
+                        submitBtn.disabled = false;
+                    });
+            }
+        });
+
+        // Excluir Concurso Form Submission
+        document.getElementById('delete-concurso-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('delete_concurso_id').value);
+            const selectEl = document.getElementById('delete_concurso_id');
+            const nome = selectEl.options[selectEl.selectedIndex].text;
+            const submitBtn = document.getElementById('submit-delete-concurso-btn');
+
+            if (!confirm(`Tem certeza de que deseja excluir este concurso ("${nome}") e TODOS os seus cartões e matérias vinculados? Esta ação é definitiva.`)) {
+                return;
+            }
+
+            submitBtn.disabled = true;
+            
+            if (invoke) {
+                invoke('delete_concurso', { userId: currentUser.id, concursoId: id })
+                    .then(() => {
+                        setFlashMessage(`Concurso "${nome}" excluído.`, 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao excluir concurso: ' + err, 'danger');
+                        submitBtn.disabled = false;
+                    });
+            }
+        });
+
+        // Initial Load
+        loadDashboard();
+    </script>
+</body>
+</html>

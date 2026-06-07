@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Como Funciona - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="how-it-works-wrapper">
+                <h1 class="page-title"><i class="fa-solid fa-brain-circuit"></i> A Matemática do Algoritmo Adaptativo</h1>
+                <p class="page-subtitle">Como a Cerebrum.IA ajusta e calibra seu cronograma de estudos de forma científica.</p>
+
+                <!-- SM-2 Card -->
+                <div class="info-card bg-glass">
+                    <h2 class="section-title"><i class="fa-solid fa-square-root-variable"></i> 1. O Algoritmo de Base (SM-2)</h2>
+                    <p class="section-desc">Nosso motor é baseado no clássico algoritmo de repetição espaçada <strong>SuperMemo-2 (SM-2)</strong>. O SM-2 calcula o intervalo em dias da próxima revisão baseado no fator de facilidade (E-Factor) e no número de revisões consecutivas bem-sucedidas.</p>
+                    
+                    <div class="math-formula-box">
+                        <p class="formula-title">Regras de Intervalo (I):</p>
+                        <ul>
+                            <li>Se é a primeira revisão (Repetição = 1): <strong>I = 1 dia</strong></li>
+                            <li>Se é a segunda revisão (Repetição = 2): <strong>I = 6 dias</strong></li>
+                            <li>Se é a terceira revisão ou mais: <strong>I_novo = I_anterior * E-Factor</strong></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Slider Mapping Card -->
+                <div class="info-card bg-glass">
+                    <h2 class="section-title"><i class="fa-solid fa-sliders"></i> 2. Mapeamento do Slider 0 a 10</h2>
+                    <p class="section-desc">Diferente de sistemas que oferecem botões vagos como "Fácil" ou "Difícil", nossa interface utiliza um Slider de feedback de 0 a 10. Mapeamos esta nota linearmente para o fator de qualidade standard do SM-2 (escala 0-5):</p>
+                    
+                    <div class="mapping-table-wrapper">
+                        <table class="mapping-table">
+                            <thead>
+                                <tr>
+                                    <th>Sua Nota</th>
+                                    <th>Classificação Comportamental</th>
+                                    <th>Qualidade SM-2</th>
+                                    <th>Efeito no Intervalo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="color-danger">0 - 3</td>
+                                    <td>Esquecimento completo ou quase completo</td>
+                                    <td>0 - 1.5</td>
+                                    <td>Reseta repetições e reagenda para amanhã (1 dia).</td>
+                                </tr>
+                                <tr>
+                                    <td class="color-warning">4 - 5</td>
+                                    <td>Recordação incorreta ou hesitante com extrema dificuldade</td>
+                                    <td>2 - 2.5</td>
+                                    <td>Reseta repetições e agenda para amanhã. Reduz E-Factor.</td>
+                                </tr>
+                                <tr>
+                                    <td class="color-info">6 - 7</td>
+                                    <td>Recordação correta, mas com esforço considerável</td>
+                                    <td>3 - 3.5</td>
+                                    <td>Sucesso. Mantém ou diminui levemente o E-Factor.</td>
+                                </tr>
+                                <tr>
+                                    <td class="color-success">8 - 9</td>
+                                    <td>Recordação correta após hesitação moderada</td>
+                                    <td>4 - 4.5</td>
+                                    <td>Sucesso. Aumenta levemente o E-Factor.</td>
+                                </tr>
+                                <tr>
+                                    <td class="color-success-bright">10</td>
+                                    <td>Recordação perfeita e imediata</td>
+                                    <td>5.0</td>
+                                    <td>Sucesso. Aumenta significativamente o E-Factor.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- IA Engine Card -->
+                <div class="info-card bg-glass border-ia">
+                    <h2 class="section-title color-ia"><i class="fa-solid fa-robot"></i> 3. O Motor Analítico Comportamental (A IA)</h2>
+                    <p class="section-desc">A verdadeira inteligência do sistema está no módulo em background <code>calibrar_aprendizado_usuario</code>. Ele analisa continuamente duas variáveis fundamentais:</p>
+                    
+                    <div class="ia-rules-grid">
+                        <div class="ia-rule-card">
+                            <h3 class="rule-title"><i class="fa-solid fa-bolt"></i> Monitoramento de Hesitação</h3>
+                            <p class="rule-desc">O sistema monitora o tempo de resposta em segundos a partir do momento em que a resposta é revelada. Longos tempos de hesitação (mesmo que o usuário dê nota alta) indicam conexões neuronais fracas.</p>
+                        </div>
+                        
+                        <div class="ia-rule-card">
+                            <h3 class="rule-title"><i class="fa-solid fa-compass"></i> Detecção de Gargalos</h3>
+                            <p class="rule-desc">Se o usuário demonstra média de notas abaixo de 5.0 ou tempo médio de hesitação 50% maior que o habitual nas últimas 20 revisões de uma matéria, a IA rotula essa disciplina como <strong>Zona de Risco</strong>.</p>
+                        </div>
+                        
+                        <div class="ia-rule-card">
+                            <h3 class="rule-title"><i class="fa-solid fa-scale-balanced"></i> Ajuste Preditivo de Carga</h3>
+                            <p class="rule-desc">Matérias problemáticas recebem um modificador de peso da IA (de 1.0 até 1.5). Isso ajusta o balanceador de estudos para priorizar os cartões dessas matérias na sua fila diária.</p>
+                        </div>
+                        
+                        <div class="ia-rule-card">
+                            <h3 class="rule-title"><i class="fa-solid fa-compress-arrows-alt"></i> Compressão de Intervalo</h3>
+                            <p class="rule-desc">Para disciplinas em Zona de Risco, todos os novos intervalos calculados pelo SM-2 são divididos pelo modificador de IA. O sistema ativamente antecipa as revisões para evitar que você caia na curva de esquecimento.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-header-container"></div>
+    
+    <script src="static/js/common.js"></script>
+</body>
+</html>

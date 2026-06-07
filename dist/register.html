@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastrar - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="auth-wrapper">
+                <div class="auth-card">
+                    <h2 class="auth-title">Criar Conta</h2>
+                    <p class="auth-subtitle">Comece a estudar com aprendizado adaptativo</p>
+                    
+                    <form class="auth-form" id="register-form">
+                        <div class="form-group">
+                            <label for="username" class="form-label"><i class="fa-solid fa-user"></i> Nome de Usuário</label>
+                            <input type="text" id="username" name="username" class="form-input" placeholder="ex: pedro_dev" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="email" class="form-label"><i class="fa-solid fa-envelope"></i> E-mail</label>
+                            <input type="email" id="email" name="email" class="form-input" placeholder="ex: pedro@provedor.com" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="password" class="form-label"><i class="fa-solid fa-lock"></i> Senha</label>
+                            <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" required>
+                        </div>
+                        
+                        <button type="submit" class="auth-btn" id="register-submit-btn">Cadastrar <i class="fa-solid fa-user-plus"></i></button>
+                    </form>
+                    
+                    <div class="auth-footer">
+                        <span>Já possui conta? <a href="login.html" class="auth-link">Entrar</a></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const usernameInput = document.getElementById('username').value.trim();
+            const emailInput = document.getElementById('email').value.trim();
+            const passwordInput = document.getElementById('password').value;
+            const submitBtn = document.getElementById('register-submit-btn');
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = 'Cadastrando... <i class="fa-solid fa-spinner fa-spin"></i>';
+
+            if (invoke) {
+                invoke('register', { username: usernameInput, email: emailInput, password: passwordInput })
+                    .then(user => {
+                        localStorage.setItem('cerebrum_user', JSON.stringify(user));
+                        setFlashMessage('Cadastro realizado com sucesso!', 'success');
+                        window.location.href = 'dashboard.html';
+                    })
+                    .catch(err => {
+                        showFlash(err || 'Erro desconhecido ao registrar.', 'danger');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = 'Cadastrar <i class="fa-solid fa-user-plus"></i>';
+                    });
+            } else {
+                showFlash('Interface desktop não carregada.', 'danger');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Cadastrar <i class="fa-solid fa-user-plus"></i>';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estatísticas de Estudo - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+    <style>
+        .hourly-bar-wrapper:hover .hourly-bar {
+            filter: brightness(1.2);
+            cursor: pointer;
+        }
+        .hourly-bar-wrapper:hover .bar-tooltip {
+            display: block !important;
+        }
+
+        /* ===== Period Filter Bar ===== */
+        .period-filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(12px);
+            box-shadow: var(--shadow-card);
+            flex-wrap: wrap;
+        }
+
+        .period-filter-bar .filter-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 0.25rem;
+            white-space: nowrap;
+        }
+
+        .period-filter-bar .filter-label i {
+            margin-right: 0.35rem;
+            color: var(--color-primary);
+        }
+
+        .period-pills {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .period-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .period-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.1));
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            border-radius: 10px;
+        }
+
+        .period-btn:hover {
+            border-color: rgba(59, 130, 246, 0.4);
+            color: var(--text-main);
+            transform: translateY(-1px);
+        }
+
+        .period-btn:hover::before {
+            opacity: 1;
+        }
+
+        .period-btn.active {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.15));
+            border-color: rgba(59, 130, 246, 0.5);
+            color: #60a5fa;
+            font-weight: 600;
+            box-shadow: 0 0 16px rgba(59, 130, 246, 0.12), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+
+        .period-btn.active::before {
+            opacity: 1;
+        }
+
+        .period-btn i {
+            margin-right: 0.3rem;
+            font-size: 0.8rem;
+        }
+
+        .period-separator {
+            width: 1px;
+            height: 28px;
+            background: var(--border-color);
+            margin: 0 0.25rem;
+        }
+
+        .custom-date-range {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .custom-date-range input[type="date"] {
+            padding: 0.4rem 0.6rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-base);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.8rem;
+            outline: none;
+            transition: border-color 0.2s;
+            width: 140px;
+        }
+
+        .custom-date-range input[type="date"]:focus {
+            border-color: rgba(59, 130, 246, 0.6);
+        }
+
+        .custom-date-range .date-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .btn-apply-date {
+            padding: 0.4rem 0.8rem;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-apply-date:hover {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: rgba(16, 185, 129, 0.6);
+        }
+
+        /* Active period subtitle indicator */
+        .period-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+            padding: 0.25rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-left: 0.75rem;
+            vertical-align: middle;
+        }
+
+        /* ===== Daily Evolution Chart ===== */
+        .evolution-chart-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            padding-top: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .evo-bar-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: flex-end;
+            min-width: 4px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .evo-bar-group:hover .evo-tooltip {
+            display: block !important;
+        }
+
+        .evo-bar-acertos {
+            width: 80%;
+            max-width: 20px;
+            background: linear-gradient(to top, rgba(16, 185, 129, 0.5), #10b981);
+            border-radius: 3px 3px 0 0;
+            transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .evo-bar-erros {
+            width: 80%;
+            max-width: 20px;
+            background: linear-gradient(to top, rgba(239, 68, 68, 0.5), #ef4444);
+            border-radius: 0;
+            transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .evo-tooltip {
+            position: absolute;
+            top: -32px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: #ffffff;
+            background: rgba(0,0,0,0.85);
+            padding: 3px 6px;
+            border-radius: 4px;
+            display: none;
+            white-space: nowrap;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .evolution-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            padding: 0.5rem 0 0 0;
+        }
+
+        .evo-legend {
+            display: flex;
+            gap: 1.5rem;
+            margin-top: 1rem;
+            justify-content: center;
+        }
+
+        .evo-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .evo-legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+
+        @media (max-width: 768px) {
+            .period-filter-bar {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 1rem;
+            }
+            .period-separator {
+                display: none;
+            }
+            .custom-date-range {
+                width: 100%;
+            }
+            .custom-date-range input[type="date"] {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="stats-wrapper" style="max-width: 1200px; margin: 0 auto; padding-bottom: 3rem;">
+                <!-- Header -->
+                <div class="baralho-header" style="margin-bottom: 2rem;">
+                    <div>
+                        <h1 class="page-title"><i class="fa-solid fa-chart-pie"></i> Estatísticas de Estudo</h1>
+                        <p class="page-subtitle" id="stats-subtitle">Desempenho e métricas comportamentais <span class="period-indicator" id="period-indicator"><i class="fa-solid fa-calendar-check"></i> Geral</span></p>
+                    </div>
+                    <a href="study.html" class="btn-study-now">
+                        <i class="fa-solid fa-play"></i> Continuar Estudando
+                    </a>
+                </div>
+
+                <!-- Period Filter Bar -->
+                <div class="period-filter-bar">
+                    <span class="filter-label"><i class="fa-solid fa-filter"></i> Período:</span>
+                    <div class="period-pills">
+                        <button class="period-btn" data-period="today" onclick="setPeriod('today')">
+                            <i class="fa-solid fa-calendar-day"></i> Hoje
+                        </button>
+                        <button class="period-btn" data-period="7days" onclick="setPeriod('7days')">
+                            <i class="fa-solid fa-calendar-week"></i> 7 Dias
+                        </button>
+                        <button class="period-btn" data-period="30days" onclick="setPeriod('30days')">
+                            <i class="fa-solid fa-calendar"></i> 30 Dias
+                        </button>
+                        <button class="period-btn" data-period="year" onclick="setPeriod('year')">
+                            <i class="fa-solid fa-calendar-alt"></i> Ano
+                        </button>
+                        <button class="period-btn active" data-period="all" onclick="setPeriod('all')">
+                            <i class="fa-solid fa-infinity"></i> Geral
+                        </button>
+                    </div>
+                    <div class="period-separator"></div>
+                    <div class="custom-date-range">
+                        <span class="date-label">De:</span>
+                        <input type="date" id="date-from" />
+                        <span class="date-label">Até:</span>
+                        <input type="date" id="date-to" />
+                        <button class="btn-apply-date" onclick="applyCustomPeriod()">
+                            <i class="fa-solid fa-check"></i> Aplicar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Stats Grid -->
+                <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                    <!-- Total Reviews -->
+                    <div class="stat-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 1.5rem; display: flex; align-items: center; gap: 1rem; backdrop-filter: blur(10px); box-shadow: var(--shadow-card);">
+                        <div class="stat-icon-wrapper" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                            <i class="fa-solid fa-rotate-left"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stats-total-reviews" style="display: block; font-size: 1.8rem; font-weight: 700; color: var(--text-main);">0</span>
+                            <span class="stat-label" style="font-size: 0.85rem; color: var(--text-muted);">Revisões Feitas</span>
+                        </div>
+                    </div>
+
+                    <!-- Total Study Time -->
+                    <div class="stat-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 1.5rem; display: flex; align-items: center; gap: 1rem; backdrop-filter: blur(10px); box-shadow: var(--shadow-card);">
+                        <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.1); color: #10b981; width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stats-study-time" style="display: block; font-size: 1.8rem; font-weight: 700; color: var(--text-main);">0m</span>
+                            <span class="stat-label" style="font-size: 0.85rem; color: var(--text-muted);">Tempo de Estudo</span>
+                        </div>
+                    </div>
+
+                    <!-- Retention Rate -->
+                    <div class="stat-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 1.5rem; display: flex; align-items: center; gap: 1rem; backdrop-filter: blur(10px); box-shadow: var(--shadow-card);">
+                        <div class="stat-icon-wrapper" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b; width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                            <i class="fa-solid fa-award"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stats-retention-rate" style="display: block; font-size: 1.8rem; font-weight: 700; color: var(--text-main);">0%</span>
+                            <span class="stat-label" style="font-size: 0.85rem; color: var(--text-muted);">Taxa de Retenção</span>
+                        </div>
+                    </div>
+
+                    <!-- Average Speed -->
+                    <div class="stat-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; padding: 1.5rem; display: flex; align-items: center; gap: 1rem; backdrop-filter: blur(10px); box-shadow: var(--shadow-card);">
+                        <div class="stat-icon-wrapper" style="background: rgba(139, 92, 246, 0.1); color: #8b5cf6; width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                            <i class="fa-solid fa-gauge-high"></i>
+                        </div>
+                        <div class="stat-data">
+                            <span class="stat-value" id="stats-avg-speed" style="display: block; font-size: 1.8rem; font-weight: 700; color: var(--text-main);">0s</span>
+                            <span class="stat-label" style="font-size: 0.85rem; color: var(--text-muted);">Velocidade Média</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily Evolution Chart -->
+                <div class="analytics-panel" id="evolution-panel" style="margin-bottom: 2rem; padding: 2rem; border-radius: 16px; box-shadow: var(--shadow-card);">
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-chart-line color-success"></i> Evolução Diária de Revisões</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">Acompanhe sua atividade de estudo ao longo do tempo — acertos vs. erros por dia.</p>
+                    
+                    <div class="evolution-chart-container" id="evolution-chart-container">
+                        <!-- Bars injected dynamically -->
+                    </div>
+                    <div class="evolution-labels" id="evolution-labels">
+                        <!-- Labels injected dynamically -->
+                    </div>
+                    <div class="evo-legend">
+                        <div class="evo-legend-item">
+                            <span class="evo-legend-dot" style="background: #10b981;"></span>
+                            <span>Acertos (≥ 6)</span>
+                        </div>
+                        <div class="evo-legend-item">
+                            <span class="evo-legend-dot" style="background: #ef4444;"></span>
+                            <span>Erros (< 6)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Analytics Section -->
+                <div class="analytics-layout" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem; align-items: stretch;">
+                    <!-- Card States Card -->
+                    <div class="analytics-panel" id="states-panel-container" style="margin: 0; padding: 2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-card);">
+                        <!-- Injected dynamically -->
+                    </div>
+
+                    <!-- Button Distribution Card -->
+                    <div class="analytics-panel" id="distribution-panel-container" style="margin: 0; padding: 2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-card);">
+                        <!-- Injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Hourly Distribution Chart -->
+                <div class="analytics-panel" style="margin-bottom: 2rem; padding: 2rem; border-radius: 16px; box-shadow: var(--shadow-card);">
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-clock color-success"></i> Distribuição por Hora do Dia</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2rem;">Mapeamento de quando você costuma realizar suas sessões de estudo (Horário de Brasília).</p>
+                    
+                    <div class="hourly-chart-container" id="hourly-chart-container" style="display: flex; justify-content: space-between; align-items: flex-end; height: 180px; gap: 4px; padding-top: 1rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.75rem;">
+                        <!-- Hourly bars injected dynamically -->
+                    </div>
+
+                    <div class="hourly-labels" style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); padding: 0 4px;">
+                        <span>0h</span>
+                        <span>3h</span>
+                        <span>6h</span>
+                        <span>9h</span>
+                        <span>12h</span>
+                        <span>15h</span>
+                        <span>18h</span>
+                        <span>21h</span>
+                    </div>
+                </div>
+
+                <!-- Subject Breakdown Table -->
+                <div class="analytics-panel" style="padding: 2rem; border-radius: 16px; box-shadow: var(--shadow-card);">
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-list-check color-primary"></i> Detalhamento por Disciplina</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">Uma análise granular de cobertura, retenção e tempos de resposta por matéria.</p>
+                    
+                    <div class="table-responsive" style="overflow-x: auto;">
+                        <table class="metrics-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-muted); font-size: 0.85rem; font-weight: 600;">
+                                    <th style="padding: 1rem 0.75rem;">Disciplina</th>
+                                    <th style="padding: 1rem 0.75rem;">Total de Cartões</th>
+                                    <th style="padding: 1rem 0.75rem;">Cobertura de Estudos</th>
+                                    <th style="padding: 1rem 0.75rem; text-align: center;">Revisões Feitas</th>
+                                    <th style="padding: 1rem 0.75rem; text-align: center;">Taxa de Retenção</th>
+                                    <th style="padding: 1rem 0.75rem; text-align: center;">Hesitação Média</th>
+                                </tr>
+                            </thead>
+                            <tbody id="materia-stats-tbody">
+                                <!-- Injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Subject Breakdown by Topic (Assunto) -->
+                <div class="analytics-panel" style="padding: 2rem; border-radius: 16px; margin-top: 2rem; box-shadow: var(--shadow-card);">
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-tags color-warning"></i> Desempenho e Questões por Assunto</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">Acompanhe o rendimento detalhado de cada assunto e explore as questões associadas.</p>
+                    
+                    <div class="topics-accordion-container" id="topics-accordion-container" style="display: flex; flex-direction: column; gap: 1rem;">
+                        <!-- Accordion items injected dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        // ===== Period Filter State =====
+        let activePeriod = 'all';
+        let customDateFrom = null;
+        let customDateTo = null;
+
+        function getDateRange(period) {
+            const now = new Date();
+            let dateFrom = null;
+            let dateTo = null;
+            let label = 'Geral';
+
+            switch (period) {
+                case 'today': {
+                    const todayStr = now.toISOString().split('T')[0];
+                    dateFrom = todayStr + ' 00:00:00';
+                    dateTo = todayStr + ' 23:59:59';
+                    label = 'Hoje';
+                    break;
+                }
+                case '7days': {
+                    const weekAgo = new Date(now);
+                    weekAgo.setDate(weekAgo.getDate() - 7);
+                    dateFrom = weekAgo.toISOString().split('T')[0] + ' 00:00:00';
+                    dateTo = now.toISOString().split('T')[0] + ' 23:59:59';
+                    label = 'Últimos 7 dias';
+                    break;
+                }
+                case '30days': {
+                    const monthAgo = new Date(now);
+                    monthAgo.setDate(monthAgo.getDate() - 30);
+                    dateFrom = monthAgo.toISOString().split('T')[0] + ' 00:00:00';
+                    dateTo = now.toISOString().split('T')[0] + ' 23:59:59';
+                    label = 'Últimos 30 dias';
+                    break;
+                }
+                case 'year': {
+                    const yearStart = now.getFullYear() + '-01-01';
+                    dateFrom = yearStart + ' 00:00:00';
+                    dateTo = now.toISOString().split('T')[0] + ' 23:59:59';
+                    label = 'Ano ' + now.getFullYear();
+                    break;
+                }
+                case 'custom': {
+                    if (customDateFrom) dateFrom = customDateFrom + ' 00:00:00';
+                    if (customDateTo) dateTo = customDateTo + ' 23:59:59';
+                    label = (customDateFrom || '...') + ' a ' + (customDateTo || '...');
+                    break;
+                }
+                case 'all':
+                default:
+                    label = 'Geral';
+                    break;
+            }
+
+            return { dateFrom, dateTo, label };
+        }
+
+        function setPeriod(period) {
+            activePeriod = period;
+
+            // Update active button
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.period === period);
+            });
+
+            loadStats();
+        }
+
+        function applyCustomPeriod() {
+            const fromInput = document.getElementById('date-from');
+            const toInput = document.getElementById('date-to');
+
+            customDateFrom = fromInput.value || null;
+            customDateTo = toInput.value || null;
+
+            if (!customDateFrom && !customDateTo) {
+                return;
+            }
+
+            activePeriod = 'custom';
+
+            // Deactivate all preset buttons
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            loadStats();
+        }
+
+        function updatePeriodIndicator(label) {
+            const indicator = document.getElementById('period-indicator');
+            if (indicator) {
+                indicator.innerHTML = `<i class="fa-solid fa-calendar-check"></i> ${label}`;
+            }
+        }
+
+        // ===== Main Stats Loading =====
+        function loadStats() {
+            if (!currentUser) return;
+            if (!currentUser.active_concurso_id) {
+                setFlashMessage('Selecione um concurso primeiro.', 'warning');
+                window.location.href = 'dashboard.html';
+                return;
+            }
+
+            const { dateFrom, dateTo, label } = getDateRange(activePeriod);
+            updatePeriodIndicator(label);
+
+            if (invoke) {
+                const params = {
+                    userId: currentUser.id,
+                    concursoId: currentUser.active_concurso_id,
+                    dateFrom: dateFrom || null,
+                    dateTo: dateTo || null
+                };
+
+                invoke('get_stats', params)
+                    .then(data => {
+                        renderQuickStats(data);
+                        renderStatesPanel(data);
+                        renderDistributionPanel(data);
+                        renderHourlyChart(data.hourly_counts, data.max_hour_count);
+                        renderMateriasTable(data.materia_stats);
+                        renderAssuntoAccordion(data.assunto_stats);
+                        renderEvolutionChart(data.daily_evolution || []);
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao carregar estatísticas: ' + err, 'danger');
+                    });
+            }
+        }
+
+        function renderQuickStats(data) {
+            document.getElementById('stats-total-reviews').innerText = data.total_reviews;
+            document.getElementById('stats-study-time').innerText = `${data.total_time_minutes}m`;
+            document.getElementById('stats-retention-rate').innerText = `${data.retention_rate.toFixed(1)}%`;
+            document.getElementById('stats-avg-speed').innerText = `${data.avg_time.toFixed(1)}s`;
+        }
+
+        function renderStatesPanel(data) {
+            const container = document.getElementById('states-panel-container');
+            const total = data.total_cards;
+            
+            const unseenPct = total > 0 ? (data.unseen_count / total * 100) : 0;
+            const learningPct = total > 0 ? (data.learning_count / total * 100) : 0;
+            const youngPct = total > 0 ? (data.young_count / total * 100) : 0;
+            const maturePct = total > 0 ? (data.mature_count / total * 100) : 0;
+
+            container.innerHTML = `
+                <div>
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-layer-group color-primary"></i> Estados dos Cartões</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2rem;">A distribuição dos seus <strong>${total}</strong> cartões de acordo com o nível de fixação.</p>
+                </div>
+
+                <div style="margin-bottom: 2rem;">
+                    <div class="stacked-bar" style="height: 24px; border-radius: 8px; overflow: hidden; display: flex; background: var(--bg-base); margin-bottom: 1.5rem;">
+                        ${data.mature_count > 0 ? `<div style="width: ${maturePct}%; background: #10b981;" title="Maduros: ${data.mature_count} (${maturePct.toFixed(1)}%)"></div>` : ''}
+                        ${data.young_count > 0 ? `<div style="width: ${youngPct}%; background: #3b82f6;" title="Jovens: ${data.young_count} (${youngPct.toFixed(1)}%)"></div>` : ''}
+                        ${data.learning_count > 0 ? `<div style="width: ${learningPct}%; background: #ef4444;" title="Aprendizado: ${data.learning_count} (${learningPct.toFixed(1)}%)"></div>` : ''}
+                        ${data.unseen_count > 0 ? `<div style="width: ${unseenPct}%; background: var(--text-muted); opacity: 0.6;" title="Novos: ${data.unseen_count} (${unseenPct.toFixed(1)}%)"></div>` : ''}
+                    </div>
+
+                    <div class="states-legend" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 12px; height: 12px; border-radius: 3px; background: #10b981; display: inline-block;"></span>
+                            <div style="font-size: 0.9rem; color: var(--text-main);">
+                                <strong>${data.mature_count}</strong> Maduros
+                                <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">Intervalo &ge; 21 dias (${maturePct.toFixed(1)}%)</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 12px; height: 12px; border-radius: 3px; background: #3b82f6; display: inline-block;"></span>
+                            <div style="font-size: 0.9rem; color: var(--text-main);">
+                                <strong>${data.young_count}</strong> Jovens
+                                <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">Intervalo &lt; 21 dias (${youngPct.toFixed(1)}%)</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 12px; height: 12px; border-radius: 3px; background: #ef4444; display: inline-block;"></span>
+                            <div style="font-size: 0.9rem; color: var(--text-main);">
+                                <strong>${data.learning_count}</strong> Aprendizado
+                                <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">Erros recentes (${learningPct.toFixed(1)}%)</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 12px; height: 12px; border-radius: 3px; background: var(--text-muted); opacity: 0.6; display: inline-block;"></span>
+                            <div style="font-size: 0.9rem; color: var(--text-main);">
+                                <strong>${data.unseen_count}</strong> Novos
+                                <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">Nunca revisados (${unseenPct.toFixed(1)}%)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDistributionPanel(data) {
+            const container = document.getElementById('distribution-panel-container');
+
+            container.innerHTML = `
+                <div>
+                    <h2 class="panel-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.5rem;"><i class="fa-solid fa-sliders color-warning"></i> Respostas do Slider (0 a 10)</h2>
+                    <p class="panel-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2rem;">A proporção de respostas mapeadas para a escala Anki.</p>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 1rem; width: 100%;">
+                    <!-- Errei (0-2) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0.25rem;">
+                            <span>Errei (0-2)</span>
+                            <strong>${data.errei_cnt} (${data.errei_pct.toFixed(1)}%)</strong>
+                        </div>
+                        <div style="height: 8px; border-radius: 4px; background: var(--bg-base); overflow: hidden;">
+                            <div style="width: ${data.errei_pct}%; height: 100%; background: #ef4444; border-radius: 4px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Difícil (3-5) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0.25rem;">
+                            <span>Difícil (3-5)</span>
+                            <strong>${data.dificil_cnt} (${data.dificil_pct.toFixed(1)}%)</strong>
+                        </div>
+                        <div style="height: 8px; border-radius: 4px; background: var(--bg-base); overflow: hidden;">
+                            <div style="width: ${data.dificil_pct}%; height: 100%; background: #f97316; border-radius: 4px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Acertei (6-8) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0.25rem;">
+                            <span>Acertei (6-8)</span>
+                            <strong>${data.acertei_cnt} (${data.acertei_pct.toFixed(1)}%)</strong>
+                        </div>
+                        <div style="height: 8px; border-radius: 4px; background: var(--bg-base); overflow: hidden;">
+                            <div style="width: ${data.acertei_pct}%; height: 100%; background: #3b82f6; border-radius: 4px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Fácil (9-10) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0.25rem;">
+                            <span>Fácil (9-10)</span>
+                            <strong>${data.facil_cnt} (${data.facil_pct.toFixed(1)}%)</strong>
+                        </div>
+                        <div style="height: 8px; border-radius: 4px; background: var(--bg-base); overflow: hidden;">
+                            <div style="width: ${data.facil_pct}%; height: 100%; background: #10b981; border-radius: 4px;"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderHourlyChart(counts, maxVal) {
+            const container = document.getElementById('hourly-chart-container');
+            const max = maxVal > 0 ? maxVal : 1;
+            
+            let html = '';
+            for (let hour = 0; hour < 24; hour++) {
+                const count = counts[hour];
+                const pct = (count / max) * 100;
+                
+                if (count > 0) {
+                    html += `
+                        <div class="hourly-bar-wrapper" style="flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end;" title="${hour}h: ${count} revisões">
+                            <div class="hourly-bar" style="width: 80%; max-width: 16px; height: ${pct}%; background: linear-gradient(to top, rgba(59, 130, 246, 0.4), #3b82f6); border-radius: 4px 4px 0 0; transition: height 0.3s; position: relative;">
+                                <span class="bar-tooltip" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; color: #ffffff; background: rgba(0,0,0,0.8); padding: 2px 4px; border-radius: 3px; display: none; white-space: nowrap; z-index: 10;">${count}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="hourly-bar-wrapper" style="flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end;" title="${hour}h: 0 revisões">
+                            <div style="width: 80%; max-width: 16px; height: 3%; background: var(--bg-base); border-radius: 4px 4px 0 0;"></div>
+                        </div>
+                    `;
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        // ===== Daily Evolution Chart =====
+        function renderEvolutionChart(dailyData) {
+            const container = document.getElementById('evolution-chart-container');
+            const labelsContainer = document.getElementById('evolution-labels');
+
+            if (!dailyData || dailyData.length === 0) {
+                container.innerHTML = `<div style="width: 100%; text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 3rem 0;"><i class="fa-solid fa-chart-line" style="font-size: 2rem; opacity: 0.3; display: block; margin-bottom: 0.5rem;"></i>Nenhuma revisão registrada ainda.<br><span style="font-size: 0.8rem;">Comece a estudar para ver sua evolução!</span></div>`;
+                labelsContainer.innerHTML = '';
+                return;
+            }
+
+            // Find max total for scaling
+            const maxTotal = Math.max(...dailyData.map(d => d.total), 1);
+
+            // Show at most 60 days for readability
+            const displayData = dailyData.slice(-60);
+
+            let barsHtml = '';
+            displayData.forEach(d => {
+                const acertosPct = (d.acertos / maxTotal) * 100;
+                const errosPct = (d.erros / maxTotal) * 100;
+                const dateFormatted = d.date.substring(5); // MM-DD
+
+                barsHtml += `
+                    <div class="evo-bar-group" title="${d.date}: ${d.total} revisões (${d.acertos} ✓ / ${d.erros} ✗)">
+                        <span class="evo-tooltip">${d.date}<br>${d.acertos}✓ ${d.erros}✗</span>
+                        <div class="evo-bar-acertos" style="height: ${acertosPct}%;"></div>
+                        <div class="evo-bar-erros" style="height: ${errosPct}%;"></div>
+                    </div>
+                `;
+            });
+            container.innerHTML = barsHtml;
+
+            // Labels: show first, middle, last dates
+            if (displayData.length > 0) {
+                const first = displayData[0].date;
+                const last = displayData[displayData.length - 1].date;
+                const mid = displayData[Math.floor(displayData.length / 2)].date;
+                labelsContainer.innerHTML = `<span>${first}</span><span>${mid}</span><span>${last}</span>`;
+            } else {
+                labelsContainer.innerHTML = '';
+            }
+        }
+
+        function renderMateriasTable(stats) {
+            const tbody = document.getElementById('materia-stats-tbody');
+            
+            if (stats && stats.length > 0) {
+                let html = '';
+                stats.forEach(m => {
+                    let badgeColor = '#ef4444';
+                    let badgeBg = 'rgba(239, 68, 68, 0.15)';
+                    if (m.retention >= 80) {
+                        badgeColor = '#10b981';
+                        badgeBg = 'rgba(16, 185, 129, 0.15)';
+                    } else if (m.retention >= 50) {
+                        badgeColor = '#f59e0b';
+                        badgeBg = 'rgba(245, 158, 11, 0.15)';
+                    }
+
+                    const retentionBadge = m.reviews > 0 
+                        ? `<span class="badge-weight" style="background: ${badgeBg}; color: ${badgeColor}; padding: 4px 8px; border-radius: 6px; font-weight: 600;">${m.retention.toFixed(1)}%</span>`
+                        : `<span style="color: var(--text-muted); font-size: 0.8rem;">Sem dados</span>`;
+
+                    const timeDisplay = m.reviews > 0 ? `${m.avg_time.toFixed(1)}s` : '&mdash;';
+
+                    html += `
+                        <tr style="border-bottom: 1px solid var(--border-color); font-size: 0.9rem; color: var(--text-main);">
+                            <td style="padding: 1rem 0.75rem; font-weight: 600;">${m.name}</td>
+                            <td style="padding: 1rem 0.75rem;">${m.total}</td>
+                            <td style="padding: 1rem 0.75rem;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; width: 120px;">
+                                    <div style="flex: 1; height: 6px; border-radius: 3px; background: var(--bg-base); overflow: hidden;">
+                                        <div style="width: ${m.seen_pct}%; height: 100%; background: #3b82f6; border-radius: 3px;"></div>
+                                    </div>
+                                    <span style="font-size: 0.75rem; font-weight: 600; min-width: 32px;">${m.seen_pct.toFixed(0)}%</span>
+                                </div>
+                            </td>
+                            <td style="padding: 1rem 0.75rem; text-align: center;">${m.reviews}</td>
+                            <td style="padding: 1rem 0.75rem; text-align: center;">${retentionBadge}</td>
+                            <td style="padding: 1rem 0.75rem; text-align: center;">${timeDisplay}</td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            } else {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">Nenhuma disciplina registrada.</td></tr>`;
+            }
+        }
+
+        function renderAssuntoAccordion(assuntos) {
+            const container = document.getElementById('topics-accordion-container');
+            
+            if (assuntos && assuntos.length > 0) {
+                let html = '';
+                assuntos.forEach((a, index) => {
+                    let badgeColor = '#ef4444';
+                    let badgeBg = 'rgba(239, 68, 68, 0.15)';
+                    if (a.retention_rate >= 80) {
+                        badgeColor = '#10b981';
+                        badgeBg = 'rgba(16, 185, 129, 0.15)';
+                    } else if (a.retention_rate >= 50) {
+                        badgeColor = '#f59e0b';
+                        badgeBg = 'rgba(245, 158, 11, 0.15)';
+                    }
+
+                    const retentionBadge = a.total_reviews > 0
+                        ? `<span class="badge-weight" style="background: ${badgeBg}; color: ${badgeColor}; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">${a.retention_rate.toFixed(1)}% Retenção</span>`
+                        : `<span style="color: var(--text-muted); font-size: 0.8rem; background: var(--bg-base); padding: 4px 8px; border-radius: 6px;">Sem dados</span>`;
+
+                    const iaBadge = a.modificador_ia > 1.0
+                        ? `<span class="badge-weight weight-high" style="padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">IA: ${a.modificador_ia.toFixed(2)}x</span>`
+                        : `<span style="font-size: 0.8rem; background: var(--bg-base); padding: 4px 8px; border-radius: 6px; font-weight: 500; color: var(--text-muted);">IA: normal</span>`;
+
+                    html += `
+                        <div class="topic-item" style="border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-surface); overflow: hidden; transition: all 0.3s ease;">
+                            <!-- Accordion Header -->
+                            <div class="topic-header" onclick="toggleTopic('topic-${index}', '${a.name.replace(/'/g, "\\'")}')" style="padding: 1.2rem 1.5rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.2s;">
+                                <div style="display: flex; align-items: center; gap: 1rem; flex: 1;">
+                                    <i class="fa-solid fa-chevron-right accordion-arrow" id="arrow-topic-${index}" style="font-size: 0.85rem; color: var(--text-muted); transition: transform 0.3s ease;"></i>
+                                    <div>
+                                        <span class="topic-title" style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); display: block;">${a.name}</span>
+                                        <span class="topic-sub" style="font-size: 0.75rem; color: var(--text-muted);"><i class="fa-solid fa-book"></i> ${a.materia_nome}</span>
+                                    </div>
+                                </div>
+                                
+                                <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                    <span style="font-size: 0.8rem; background: var(--bg-base); padding: 4px 8px; border-radius: 6px; font-weight: 500; color: var(--text-main);">
+                                        <strong>${a.total_cards}</strong> cartões
+                                    </span>
+                                    <span style="font-size: 0.8rem; background: var(--bg-base); padding: 4px 8px; border-radius: 6px; font-weight: 500; color: var(--text-muted);">
+                                        <strong>${a.total_reviews}</strong> rev.
+                                    </span>
+                                    ${retentionBadge}
+                                    ${iaBadge}
+                                </div>
+                            </div>
+                            
+                            <!-- Accordion Content -->
+                            <div class="topic-content" id="topic-${index}" data-loaded="false" style="max-height: 0; overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1); border-top: 0 solid var(--border-color); background: var(--bg-base);">
+                                <div class="topic-cards-container" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; max-height: 500px; overflow-y: auto;">
+                                    <h4 style="font-size: 0.9rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.5rem;"><i class="fa-solid fa-question-circle"></i> Lista de Questões deste Assunto:</h4>
+                                    <div class="cards-loading" style="color: var(--text-muted); font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; padding: 1rem;">
+                                        <i class="fa-solid fa-circle-notch fa-spin"></i> Carregando questões...
+                                    </div>
+                                    <div class="cards-list"></div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 2rem; border: 1px dashed var(--border-color); border-radius: 12px; color: var(--text-muted);">
+                        <i class="fa-solid fa-tags" style="font-size: 2rem; margin-bottom: 0.75rem; opacity: 0.5;"></i>
+                        <p>Nenhum assunto cadastrado ou revisado neste concurso.</p>
+                    </div>
+                `;
+            }
+        }
+
+        function toggleTopic(id, assunto) {
+            const el = document.getElementById(id);
+            const arrow = document.getElementById('arrow-' + id);
+            if (!el || !arrow) return;
+            
+            const isExpanding = (!el.style.maxHeight || el.style.maxHeight === '0px');
+            
+            if (!isExpanding) {
+                el.style.maxHeight = '0px';
+                el.style.borderTopWidth = '0px';
+                arrow.style.transform = 'rotate(0deg)';
+                return;
+            }
+            
+            // Expand first to feel responsive
+            el.style.borderTopWidth = '1px';
+            el.style.maxHeight = '550px';
+            arrow.style.transform = 'rotate(90deg)';
+            
+            // Check if loaded
+            if (el.getAttribute('data-loaded') === 'true') {
+                return;
+            }
+            
+            // Load cards dynamically
+            if (invoke) {
+                invoke('get_topic_cards', { 
+                    concursoId: currentUser.active_concurso_id, 
+                    assunto: assunto 
+                })
+                .then(cards => {
+                    const loadingEl = el.querySelector('.cards-loading');
+                    const listEl = el.querySelector('.cards-list');
+                    if (loadingEl) loadingEl.style.display = 'none';
+                    
+                    if (cards && cards.length > 0) {
+                        let cardsHtml = '';
+                        cards.forEach(card => {
+                            cardsHtml += `
+                                <div class="card-item-box" style="border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-surface); padding: 1.2rem; display: flex; flex-direction: column; gap: 0.8rem; box-shadow: var(--shadow-card); margin-bottom: 0.5rem;">
+                                    <div>
+                                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--color-primary); letter-spacing: 0.5px; display: block; margin-bottom: 0.4rem;">PERGUNTA (CARTÃO #${card.id})</span>
+                                        <div class="card-prompt" style="font-size: 0.95rem; color: var(--text-main); line-height: 1.5;">${card.pergunta}</div>
+                                    </div>
+                                    <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 0.2rem 0;">
+                                    <div>
+                                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--color-success); letter-spacing: 0.5px; display: block; margin-bottom: 0.4rem;">RESPOSTA / COMENTÁRIOS</span>
+                                        <div class="card-answer" style="font-size: 0.95rem; color: var(--text-main); line-height: 1.5;">${card.resposta}</div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        listEl.innerHTML = cardsHtml;
+                    } else {
+                        listEl.innerHTML = `<p style="font-size:0.9rem; color:var(--text-muted);">Nenhum cartão neste assunto.</p>`;
+                    }
+                    el.setAttribute('data-loaded', 'true');
+                })
+                .catch(err => {
+                    const loadingEl = el.querySelector('.cards-loading');
+                    if (loadingEl) {
+                        loadingEl.innerHTML = `<span style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Erro ao carregar: ${err}</span>`;
+                    }
+                });
+            }
+        }
+
+        // Initial Load
+        loadStats();
+    </script>
+</body>
+</html>

@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baralho de Cartões - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+    <!-- KaTeX CSS and JS for Math Equations -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="baralho-wrapper">
+                <!-- Header -->
+                <div class="baralho-header">
+                    <div>
+                        <h1 class="page-title"><i class="fa-solid fa-layer-group"></i> Baralho</h1>
+                        <p class="page-subtitle" id="baralho-subtitle">Carregando...</p>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <button class="btn-study-now" id="btn-add-card" onclick="openAddCardModal()" style="background: var(--color-success-bright); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; border: none; height: 100%;">
+                            <i class="fa-solid fa-plus"></i> Adicionar Cartão
+                        </button>
+                        <a href="study.html" class="btn-study-now">
+                            <i class="fa-solid fa-play"></i> Estudar Agora
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Filter Bar -->
+                <div class="filter-bar" id="filter-form">
+                    <div class="filter-group">
+                        <label class="filter-label"><i class="fa-solid fa-book"></i> Matéria</label>
+                        <select id="filter-materia-id" class="filter-select">
+                            <option value="">Todas as Matérias</option>
+                            <!-- Materias injected dynamically -->
+                        </select>
+                    </div>
+
+                    <div class="filter-group filter-group-assunto">
+                        <label class="filter-label"><i class="fa-solid fa-tag"></i> Assunto</label>
+                        <input list="assuntos-list" id="filter-assunto-input" class="filter-input" placeholder="Filtrar por assunto...">
+                        <datalist id="assuntos-list">
+                            <!-- Assuntos injected dynamically -->
+                        </datalist>
+                    </div>
+
+                    <button class="btn-filter" id="btn-filter-submit">
+                        <i class="fa-solid fa-magnifying-glass"></i> Filtrar
+                    </button>
+                    <button class="btn-filter-clear" id="btn-filter-clear" style="display: none;">
+                        <i class="fa-solid fa-xmark"></i> Limpar
+                    </button>
+                </div>
+
+                <!-- Cards list container -->
+                <div id="cards-list-container">
+                    <!-- Cards table or no-cards box injected dynamically -->
+                </div>
+
+                <!-- Pagination container -->
+                <div class="pagination-bar" id="pagination-container" style="display: none;">
+                    <!-- Buttons injected dynamically -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        // KaTeX delimiters auto-render function helper
+        function renderMath(elementId) {
+            const el = document.getElementById(elementId);
+            if (el && typeof renderMathInElement === 'function') {
+                renderMathInElement(el, {
+                    delimiters: [
+                        {left: "$$", right: "$$", display: true},
+                        {left: "$", right: "$", display: false},
+                        {left: "\\(", right: "\\)", display: false},
+                        {left: "\\[", right: "\\]", display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        // WYSIWYG Rich Editor functions
+        function execEditorCommand(editorId, command, value = null) {
+            const editor = document.getElementById(editorId);
+            if (!editor) return;
+            editor.focus();
+            if (editor.savedRange) {
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(editor.savedRange);
+            }
+            document.execCommand(command, false, value);
+            saveSelection(editorId);
+        }
+
+        function saveSelection(editorId) {
+            const editor = document.getElementById(editorId);
+            if (!editor) return;
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                const range = sel.getRangeAt(0);
+                if (editor.contains(range.commonAncestorContainer)) {
+                    editor.savedRange = range;
+                }
+            }
+        }
+
+        function insertHTMLAtCursor(editorId, html) {
+            const editor = document.getElementById(editorId);
+            if (!editor) return;
+            editor.focus();
+            
+            if (editor.savedRange) {
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(editor.savedRange);
+            }
+            
+            let sel = window.getSelection();
+            if (sel.getRangeAt && sel.rangeCount) {
+                let range = sel.getRangeAt(0);
+                range.deleteContents();
+                
+                let el = document.createElement("div");
+                el.innerHTML = html;
+                let frag = document.createDocumentFragment(), node, lastNode;
+                while ((node = el.firstChild)) {
+                    lastNode = frag.appendChild(node);
+                }
+                range.insertNode(frag);
+                
+                if (lastNode) {
+                    range = range.cloneRange();
+                    range.setStartAfter(lastNode);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+            saveSelection(editorId);
+        }
+
+        function triggerEditorImageUpload(editorId) {
+            document.getElementById(`${editorId}-file`).click();
+        }
+
+        function handleEditorImageUpload(input, editorId) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64 = e.target.result;
+                    const imgHtml = `<img src="${base64}" alt="Image" />`;
+                    insertHTMLAtCursor(editorId, imgHtml);
+                    input.value = '';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Prompt for equation builder
+        function promptMathFormula(editorId) {
+            const formula = prompt("Insira a fórmula matemática em LaTeX (ex: \\frac{a}{b} ou x^2):");
+            if (formula) {
+                const html = `$$${formula}$$`;
+                insertHTMLAtCursor(editorId, html);
+            }
+        }
+
+        function setupEditorMediaListeners(editorId) {
+            const editor = document.getElementById(editorId);
+            if (!editor) return;
+            
+            editor.addEventListener('click', () => saveSelection(editorId));
+            editor.addEventListener('keyup', () => saveSelection(editorId));
+            editor.addEventListener('blur', () => saveSelection(editorId));
+            
+            editor.addEventListener('paste', function(e) {
+                const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                for (let item of items) {
+                    if (item.kind === 'file' && item.type.indexOf('image/') !== -1) {
+                        e.preventDefault();
+                        const file = item.getAsFile();
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            const base64 = event.target.result;
+                            const imgHtml = `<img src="${base64}" alt="Pasted Image" />`;
+                            insertHTMLAtCursor(editorId, imgHtml);
+                        };
+                        reader.readAsDataURL(file);
+                        return;
+                    }
+                }
+            });
+
+            editor.addEventListener('dragover', function(e) {
+                e.preventDefault();
+            });
+
+            editor.addEventListener('drop', function(e) {
+                e.preventDefault();
+                const files = e.dataTransfer.files;
+                if (files && files[0] && files[0].type.indexOf('image/') !== -1) {
+                    const file = files[0];
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        const base64 = event.target.result;
+                        const imgHtml = `<img src="${base64}" alt="Dropped Image" />`;
+                        insertHTMLAtCursor(editorId, imgHtml);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        let currentFilterMateria = "";
+        let currentFilterAssunto = "";
+        let currentPage = 1;
+
+        // Load card listing
+        function loadCards() {
+            if (!currentUser) return;
+            if (!currentUser.active_concurso_id) {
+                setFlashMessage('Selecione um concurso primeiro.', 'warning');
+                window.location.href = 'dashboard.html';
+                return;
+            }
+
+            const matIdParam = currentFilterMateria ? parseInt(currentFilterMateria) : null;
+
+            if (invoke) {
+                invoke('get_baralho', {
+                    userId: currentUser.id,
+                    concursoId: currentUser.active_concurso_id,
+                    materiaId: matIdParam,
+                    assunto: currentFilterAssunto,
+                    page: currentPage
+                })
+                .then(data => {
+                    materiasList = data.materias;
+                    assuntosList = data.assuntos;
+                    renderFilters(data.materias, data.assuntos);
+                    renderCardsList(data.flashcards, data.total);
+                    renderPagination(data.page, data.total_pages);
+                })
+                .catch(err => {
+                    showFlash('Erro ao carregar baralho: ' + err, 'danger');
+                });
+            }
+        }
+
+        let filtersInitialized = false;
+        function renderFilters(materias, assuntos) {
+            if (filtersInitialized) return; // keep selected options / input state
+            
+            // Materia dropdown options
+            const matSelect = document.getElementById('filter-materia-id');
+            let matHtml = '<option value="">Todas as Matérias</option>';
+            materias.forEach(m => {
+                matHtml += `<option value="${m.id}">${m.nome}</option>`;
+            });
+            matSelect.innerHTML = matHtml;
+
+            // Assuntos datalist autocomplete options
+            const datalist = document.getElementById('assuntos-list');
+            let datalistHtml = '';
+            assuntos.forEach(a => {
+                datalistHtml += `<option value="${a}">`;
+            });
+            datalist.innerHTML = datalistHtml;
+
+            filtersInitialized = true;
+        }
+
+        function renderCardsList(flashcards, total) {
+            const subtitle = document.getElementById('baralho-subtitle');
+            subtitle.innerHTML = `Baralho ativo &mdash; <strong>${total}</strong> cartão${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`;
+
+            const container = document.getElementById('cards-list-container');
+            const clearBtn = document.getElementById('btn-filter-clear');
+            
+            if (currentFilterMateria || currentFilterAssunto) {
+                clearBtn.style.display = 'inline-block';
+            } else {
+                clearBtn.style.display = 'none';
+            }
+
+            if (flashcards && flashcards.length > 0) {
+                let html = '<div class="card-table-wrapper">';
+                flashcards.forEach(fc => {
+                    const assuntoTag = fc.assunto ? `<span class="meta-assunto-tag">${fc.assunto}</span>` : '';
+                    html += `
+                        <div class="card-row" onclick="toggleCardRow(this)">
+                            <div class="card-row-meta" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                <div>
+                                    <span class="meta-materia-tag">${fc.materia_nome}</span>
+                                    ${assuntoTag}
+                                </div>
+                                <div class="card-row-actions" style="display: flex; gap: 0.5rem; align-items: center; z-index: 10;">
+                                    <button class="action-btn-edit" onclick="event.stopPropagation(); openEditCardModal(${fc.id}, ${fc.materia_id}, '${(fc.assunto || '').replace(/'/g, "\\'")}', \`${fc.pergunta.replace(/`/g, "\\`").replace(/\$/g, "\\$")}\`, \`${fc.resposta.replace(/`/g, "\\`").replace(/\$/g, "\\$")}\`, '${(fc.pdf_path || '').replace(/'/g, "\\'")}', ${fc.pdf_page || 1})" style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px 8px; font-size: 0.9rem;" title="Editar Cartão">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button class="action-btn-delete" onclick="event.stopPropagation(); deleteCard(${fc.id})" style="background: none; border: none; color: var(--color-danger); cursor: pointer; padding: 4px 8px; font-size: 0.9rem;" title="Excluir Cartão">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-row-front">
+                                <div class="card-row-question">${fc.pergunta}</div>
+                                <span class="card-expand-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="card-row-back" style="display:none;">
+                                <div class="card-answer-label"><i class="fa-solid fa-circle-check"></i> Resposta</div>
+                                <div class="card-row-answer">${fc.resposta}</div>
+                                ${fc.pdf_path && fc.pdf_path.trim() !== '' ? `
+                                    <div class="card-pdf-section">
+                                        <a href="#" class="btn-pdf-link" onclick="event.stopPropagation(); openPdfFile('${fc.pdf_path.replace(/\\/g, "\\\\")}', ${fc.pdf_page || 1}); return false;">
+                                            <i class="fa-solid fa-file-pdf"></i> Abrir Material de Estudos (PDF - Pág. ${fc.pdf_page || 1})
+                                        </a>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+                renderMath('cards-list-container');
+            } else {
+                container.innerHTML = `
+                    <div class="no-cards-box">
+                        <i class="fa-solid fa-inbox no-data-icon"></i>
+                        <p class="no-data-text">Nenhum cartão encontrado com os filtros selecionados.</p>
+                        <a href="import.html" class="btn-import-link">
+                            <i class="fa-solid fa-file-import"></i> Importar Cartões
+                        </a>
+                    </div>
+                `;
+            }
+        }
+
+        function renderPagination(page, totalPages) {
+            const paginationContainer = document.getElementById('pagination-container');
+            if (totalPages <= 1) {
+                paginationContainer.style.display = 'none';
+                return;
+            }
+
+            paginationContainer.style.display = 'flex';
+            let html = '';
+
+            // Previous button
+            if (page > 1) {
+                html += `
+                    <a href="#" class="page-btn" onclick="changePage(${page - 1})">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </a>
+                `;
+            }
+
+            // Page numbers (sliding window around current page)
+            const start = Math.max(1, page - 2);
+            const end = Math.min(totalPages, page + 2);
+            for (let p = start; p <= end; p++) {
+                html += `
+                    <a href="#" class="page-btn ${p === page ? 'active' : ''}" onclick="changePage(${p})">
+                        ${p}
+                    </a>
+                `;
+            }
+
+            // Next button
+            if (page < totalPages) {
+                html += `
+                    <a href="#" class="page-btn" onclick="changePage(${page + 1})">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+                `;
+            }
+
+            paginationContainer.innerHTML = html;
+        }
+
+        function changePage(p) {
+            currentPage = p;
+            loadCards();
+        }
+
+        function toggleCardRow(row) {
+            const back = row.querySelector('.card-row-back');
+            const icon = row.querySelector('.card-expand-icon i');
+            const isOpen = back.style.display !== 'none';
+            back.style.display = isOpen ? 'none' : 'block';
+            icon.classList.toggle('fa-chevron-down', isOpen);
+            icon.classList.toggle('fa-chevron-up', !isOpen);
+            row.classList.toggle('expanded', !isOpen);
+        }
+
+        // Apply filters click
+        document.getElementById('btn-filter-submit').addEventListener('click', () => {
+            currentFilterMateria = document.getElementById('filter-materia-id').value;
+            currentFilterAssunto = document.getElementById('filter-assunto-input').value.trim();
+            currentPage = 1;
+            loadCards();
+        });
+
+        // Clear filters click
+        document.getElementById('btn-filter-clear').addEventListener('click', () => {
+            document.getElementById('filter-materia-id').value = "";
+            document.getElementById('filter-assunto-input').value = "";
+            currentFilterMateria = "";
+            currentFilterAssunto = "";
+            currentPage = 1;
+            loadCards();
+        });
+
+        // Auto filter on changing Materia select dropdown
+        document.getElementById('filter-materia-id').addEventListener('change', () => {
+            currentFilterMateria = document.getElementById('filter-materia-id').value;
+            currentPage = 1;
+            loadCards();
+        });
+
+    // Modal & CRUD Operations
+        let materiasList = [];
+        let assuntosList = [];
+
+        function openAddCardModal() {
+            document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-plus-circle color-success"></i> Adicionar Novo Cartão';
+            document.getElementById('modal-card-id').value = "";
+            document.getElementById('modal-card-header').value = "";
+            
+            const metaDisplay = document.getElementById('modal-metadata-display');
+            if (metaDisplay) {
+                metaDisplay.style.display = 'none';
+                metaDisplay.innerHTML = '';
+            }
+            
+            document.getElementById('modal-assunto').value = "";
+            document.getElementById('modal-pergunta-editor').innerHTML = "";
+            document.getElementById('modal-resposta-editor').innerHTML = "";
+            document.getElementById('modal-pdf-path').value = "";
+            document.getElementById('modal-pdf-page').value = 1;
+            
+            populateModalSubjects();
+            setupEditorMediaListeners('modal-pergunta-editor');
+            setupEditorMediaListeners('modal-resposta-editor');
+            
+            const modal = document.getElementById('card-modal');
+            modal.style.display = 'flex';
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                modal.style.pointerEvents = 'auto';
+                modal.querySelector('.modal-box').style.transform = 'scale(1)';
+            }, 10);
+        }
+
+        function openEditCardModal(cardId, materiaId, assunto, pergunta, resposta, pdfPath = "", pdfPage = 1) {
+            document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-pen color-warning"></i> Editar Cartão';
+            document.getElementById('modal-card-id').value = cardId;
+            document.getElementById('modal-assunto').value = assunto;
+            
+            // Check for metadata header prefix (Anki style - hides raw HTML tags while editing)
+            const headerRegex = /^(<b>Origem:<\/b>.*?<br><br>)/i;
+            const match = pergunta.match(headerRegex);
+            let actualQuestion = pergunta;
+            let savedHeader = "";
+            
+            const metaDisplay = document.getElementById('modal-metadata-display');
+            if (match) {
+                savedHeader = match[1];
+                actualQuestion = pergunta.substring(savedHeader.length);
+                if (metaDisplay) {
+                    metaDisplay.innerHTML = savedHeader.replace(/<br><br>$/, ''); // hide trailing line breaks
+                    metaDisplay.style.display = 'block';
+                }
+            } else {
+                if (metaDisplay) {
+                    metaDisplay.style.display = 'none';
+                    metaDisplay.innerHTML = '';
+                }
+            }
+            
+            document.getElementById('modal-card-header').value = savedHeader;
+            document.getElementById('modal-pergunta-editor').innerHTML = actualQuestion;
+            document.getElementById('modal-resposta-editor').innerHTML = resposta;
+            document.getElementById('modal-pdf-path').value = pdfPath || "";
+            document.getElementById('modal-pdf-page').value = pdfPage || 1;
+            
+            populateModalSubjects(materiaId);
+            setupEditorMediaListeners('modal-pergunta-editor');
+            setupEditorMediaListeners('modal-resposta-editor');
+            
+            const modal = document.getElementById('card-modal');
+            modal.style.display = 'flex';
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                modal.style.pointerEvents = 'auto';
+                modal.querySelector('.modal-box').style.transform = 'scale(1)';
+            }, 10);
+        }
+
+        function closeCardModal() {
+            const modal = document.getElementById('card-modal');
+            modal.style.opacity = '0';
+            modal.style.pointerEvents = 'none';
+            modal.querySelector('.modal-box').style.transform = 'scale(0.9)';
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 300);
+        }
+
+        function populateModalSubjects(selectedId = null) {
+            const select = document.getElementById('modal-materia-id');
+            let html = '';
+            materiasList.forEach(m => {
+                html += `<option value="${m.id}" ${selectedId === m.id ? 'selected' : ''}>${m.nome}</option>`;
+            });
+            select.innerHTML = html;
+
+            // Datalist for topics
+            const datalist = document.getElementById('modal-assuntos-list');
+            let datalistHtml = '';
+            assuntosList.forEach(a => {
+                datalistHtml += `<option value="${a}">`;
+            });
+            datalist.innerHTML = datalistHtml;
+        }
+
+        function saveCard() {
+            const cardId = document.getElementById('modal-card-id').value;
+            const header = document.getElementById('modal-card-header').value || "";
+            const materiaId = parseInt(document.getElementById('modal-materia-id').value);
+            const assunto = document.getElementById('modal-assunto').value.trim();
+            const perguntaEditor = document.getElementById('modal-pergunta-editor').innerHTML.trim();
+            const resposta = document.getElementById('modal-resposta-editor').innerHTML.trim();
+            const pdfPath = document.getElementById('modal-pdf-path').value.trim();
+            const pdfPage = parseInt(document.getElementById('modal-pdf-page').value) || 1;
+            
+            // Reconstruct pergunta with original header metadata if it was present
+            const pergunta = header + perguntaEditor;
+            
+            const p_clean = pergunta.replace(/<[^>]*>/g, "").trim();
+            const r_clean = resposta.replace(/<[^>]*>/g, "").trim();
+            
+            if (!materiaId || !p_clean || !r_clean) {
+                alert('Matéria, Pergunta e Resposta são obrigatórios!');
+                return;
+            }
+
+            const saveBtn = document.getElementById('modal-save-btn');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = 'Salvando... <i class="fa-solid fa-circle-notch fa-spin"></i>';
+
+            const cmd = cardId ? 'update_card' : 'create_card';
+            const params = cardId ? { 
+                cardId: parseInt(cardId), 
+                materiaId, 
+                pergunta, 
+                resposta, 
+                assunto,
+                pdfPath,
+                pdfPage
+            } : { 
+                materiaId, 
+                pergunta, 
+                resposta, 
+                assunto,
+                pdfPath,
+                pdfPage
+            };
+
+            if (invoke) {
+                invoke(cmd, params)
+                    .then(() => {
+                        closeCardModal();
+                        showFlash(cardId ? 'Cartão atualizado com sucesso!' : 'Cartão criado com sucesso!', 'success');
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 500);
+                    })
+                    .catch(err => {
+                        alert('Erro ao salvar cartão: ' + err);
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = 'Salvar <i class="fa-solid fa-floppy-disk"></i>';
+                    });
+            }
+        }
+
+        function deleteCard(id) {
+            if (!confirm('Deseja realmente excluir permanentemente este cartão?')) {
+                return;
+            }
+            if (invoke) {
+                invoke('delete_card', { cardId: id })
+                    .then(() => {
+                        showFlash('Cartão excluído com sucesso!', 'success');
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 500);
+                    })
+                    .catch(err => {
+                        alert('Erro ao excluir cartão: ' + err);
+                    });
+            }
+    <!-- Modal para Adicionar/Editar Cartão -->
+    <div id="card-modal" class="modal-overlay" onclick="if(event.target === this) closeCardModal()" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 1000; align-items: flex-start; justify-content: center; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; overflow-y: auto; padding: 2rem 1rem;">
+        <div class="modal-box" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 16px; width: 90%; max-width: 600px; padding: 1.5rem; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 1rem; transform: scale(0.9); transition: transform 0.3s ease; margin: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+                <h2 id="modal-title" style="font-size: 1.25rem; font-weight: 600; color: var(--text-main);"><i class="fa-solid fa-layer-group"></i> Adicionar Novo Cartão</h2>
+                <button onclick="closeCardModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <input type="hidden" id="modal-card-id" value="">
+            <input type="hidden" id="modal-card-header" value="">
+            
+            <div id="modal-metadata-display" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted); display: none; line-height: 1.45;"></div>
+            
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-book"></i> Matéria</label>
+                    <select id="modal-materia-id" style="background: var(--bg-base); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: 8px; width: 100%; font-family: inherit; font-size: 0.9rem;">
+                        <!-- Materias list populated dynamically -->
+                    </select>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-tag"></i> Assunto</label>
+                    <input type="text" id="modal-assunto" list="modal-assuntos-list" style="background: var(--bg-base); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: 8px; width: 100%; font-family: inherit; font-size: 0.9rem;" placeholder="Digite o assunto (ex: Redes, Código do Consumidor)...">
+                    <datalist id="modal-assuntos-list">
+                        <!-- Auto-populated list of distinct topics -->
+                    </datalist>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-question"></i> Pergunta (Frente do Cartão)</label>
+                    <div class="rich-editor-container">
+                        <div class="rich-editor-toolbar" data-editor-id="modal-pergunta-editor">
+                            <button type="button" class="tb-btn" onclick="execEditorCommand('modal-pergunta-editor', 'bold')" title="Negrito"><i class="fa-solid fa-bold"></i></button>
+                            <button type="button" class="tb-btn" onclick="execEditorCommand('modal-pergunta-editor', 'italic')" title="Itálico"><i class="fa-solid fa-italic"></i></button>
+                            <button type="button" class="tb-btn" onclick="execEditorCommand('modal-pergunta-editor', 'underline')" title="Sublinhado"><i class="fa-solid fa-underline"></i></button>
+                            <div class="color-picker-wrapper">
+                                <button type="button" class="tb-btn" title="Cor do Texto"><i class="fa-solid fa-palette"></i></button>
+                                <div class="color-palette">
+                                    <span class="color-dot" style="background-color: var(--text-main);" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', 'var(--text-main)')"></span>
+                                    <span class="color-dot" style="background-color: var(--color-primary);" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', 'var(--color-primary)')"></span>
+                                    <span class="color-dot" style="background-color: var(--color-success-bright);" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', 'var(--color-success-bright)')"></span>
+                                    <span class="color-dot" style="background-color: var(--color-warning);" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', 'var(--color-warning)')"></span>
+                                    <span class="color-dot" style="background-color: var(--color-danger);" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', 'var(--color-danger)')"></span>
+                                    <span class="color-dot" style="background-color: #f1c40f;" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', '#f1c40f')"></span>
+                                    <span class="color-dot" style="background-color: #3498db;" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', '#3498db')"></span>
+                                    <span class="color-dot" style="background-color: #9b59b6;" onclick="execEditorCommand('modal-pergunta-editor', 'foreColor', '#9b59b6')"></span>
+                                </div>
+                            </div>
+                            <button type="button" class="tb-btn" onclick="promptMathFormula('modal-pergunta-editor')" title="Inserir Equação (LaTeX)"><i class="fa-solid fa-square-root-variable"></i></button>
+                            <button type="button" class="tb-btn" onclick="triggerEditorImageUpload('modal-pergunta-editor')" title="Inserir Imagem"><i class="fa-solid fa-image"></i></button>
+                            <input type="file" id="modal-pergunta-editor-file" accept="image/*" style="display: none;" onchange="handleEditorImageUpload(this, 'modal-pergunta-editor')">
+                        </div>
+                        <div id="modal-pergunta-editor" class="rich-editor-content" contenteditable="true"></div>
+                    </div>
+                </div>
+                
+                <!-- Resposta & PDF Group (PDF as part of the answers) -->
+                <div style="display: flex; flex-direction: column; gap: 0.75rem; border: 1px solid rgba(16, 185, 129, 0.15); background: rgba(16, 185, 129, 0.02); padding: 1.2rem; border-radius: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                        <label style="font-size: 0.85rem; font-weight: 600; color: #10b981;"><i class="fa-solid fa-circle-check"></i> Resposta (Verso do Cartão)</label>
+                        <div class="rich-editor-container">
+                            <div class="rich-editor-toolbar" data-editor-id="modal-resposta-editor">
+                                <button type="button" class="tb-btn" onclick="execEditorCommand('modal-resposta-editor', 'bold')" title="Negrito"><i class="fa-solid fa-bold"></i></button>
+                                <button type="button" class="tb-btn" onclick="execEditorCommand('modal-resposta-editor', 'italic')" title="Itálico"><i class="fa-solid fa-italic"></i></button>
+                                <button type="button" class="tb-btn" onclick="execEditorCommand('modal-resposta-editor', 'underline')" title="Sublinhado"><i class="fa-solid fa-underline"></i></button>
+                                <div class="color-picker-wrapper">
+                                    <button type="button" class="tb-btn" title="Cor do Texto"><i class="fa-solid fa-palette"></i></button>
+                                    <div class="color-palette">
+                                        <span class="color-dot" style="background-color: var(--text-main);" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', 'var(--text-main)')"></span>
+                                        <span class="color-dot" style="background-color: var(--color-primary);" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', 'var(--color-primary)')"></span>
+                                        <span class="color-dot" style="background-color: var(--color-success-bright);" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', 'var(--color-success-bright)')"></span>
+                                        <span class="color-dot" style="background-color: var(--color-warning);" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', 'var(--color-warning)')"></span>
+                                        <span class="color-dot" style="background-color: var(--color-danger);" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', 'var(--color-danger)')"></span>
+                                        <span class="color-dot" style="background-color: #f1c40f;" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', '#f1c40f')"></span>
+                                        <span class="color-dot" style="background-color: #3498db;" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', '#3498db')"></span>
+                                        <span class="color-dot" style="background-color: #9b59b6;" onclick="execEditorCommand('modal-resposta-editor', 'foreColor', '#9b59b6')"></span>
+                                    </div>
+                                </div>
+                                <button type="button" class="tb-btn" onclick="promptMathFormula('modal-resposta-editor')" title="Inserir Equação (LaTeX)"><i class="fa-solid fa-square-root-variable"></i></button>
+                                <button type="button" class="tb-btn" onclick="triggerEditorImageUpload('modal-resposta-editor')" title="Inserir Imagem"><i class="fa-solid fa-image"></i></button>
+                                <input type="file" id="modal-resposta-editor-file" accept="image/*" style="display: none;" onchange="handleEditorImageUpload(this, 'modal-resposta-editor')">
+                            </div>
+                            <div id="modal-resposta-editor" class="rich-editor-content" contenteditable="true"></div>
+                        </div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-top: 0.5rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.75rem;">
+                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-file-pdf"></i> Caminho do Material (PDF)</label>
+                            <input type="text" id="modal-pdf-path" style="background: var(--bg-base); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.75rem; border-radius: 8px; width: 100%; font-family: inherit; font-size: 0.85rem;" placeholder="Ex: Informática/Correio Eletrônico.pdf">
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-list-ol"></i> Página do PDF</label>
+                            <input type="number" id="modal-pdf-page" min="1" value="1" style="background: var(--bg-base); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.75rem; border-radius: 8px; width: 100%; font-family: inherit; font-size: 0.85rem;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem;">
+                <button onclick="closeCardModal()" style="background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border-color); padding: 0.6rem 1.2rem; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.9rem; font-weight: 500;">Cancelar</button>
+                <button id="modal-save-btn" onclick="saveCard()" style="background: var(--color-primary); color: white; border: none; padding: 0.6rem 1.5rem; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">Salvar <i class="fa-solid fa-floppy-disk"></i></button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Importar Cartões - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+    <!-- PDF.js Library -->
+    <script src="static/js/pdf.min.js"></script>
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="auth-wrapper">
+                <div class="auth-card import-card-panel">
+                    <h1 class="auth-title">Importar Flashcards</h1>
+                    <p class="auth-subtitle">Envie um arquivo .txt (Anki TSV) ou um PDF de estudo para extrair e gerar cartões.</p>
+
+                    <form class="auth-form" id="import-cards-form">
+                        <div class="form-group" id="banca-alvo-group">
+                            <label for="banca_alvo" class="form-label">Banca Alvo (Apenas para PDF)</label>
+                            <select id="banca_alvo" class="form-input">
+                                <option value="todas" selected>Todas / Qualquer Banca</option>
+                                <option value="cesgranrio">Cesgranrio</option>
+                                <option value="cebraspe">Cebraspe / CESPE</option>
+                                <option value="fgv">FGV</option>
+                                <option value="vunesp">Vunesp</option>
+                            </select>
+                            <small class="form-help-text" style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem; display: block;">
+                                Filtra apenas as questões desta banca no PDF ou rotula conceitos autogerados.
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Arquivo de Origem (.txt ou .pdf)</label>
+                            <div class="upload-dropzone" id="upload-dropzone">
+                                <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                                <p class="upload-text">Arraste e solte o arquivo aqui ou <span class="upload-browse">procure</span></p>
+                                <p class="upload-subtext">TXT (Anki TSV) ou PDF (até 10MB)</p>
+                                <input type="file" id="file-input" accept=".txt,.pdf" style="display: none;" required>
+                            </div>
+                            <div class="selected-file-indicator" id="file-indicator" style="display: none;">
+                                <i class="fa-solid fa-file-invoice file-icon"></i>
+                                <span id="file-name-text">Nenhum arquivo selecionado</span>
+                                <button type="button" id="remove-file-btn" class="remove-file-btn"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="auth-btn" id="submit-import-btn">
+                            <i class="fa-solid fa-file-import"></i> Processar e Importar
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        // Set worker source for PDF.js using local worker file
+        if (window['pdfjs-dist/build/pdf']) {
+            window['pdfjs-dist/build/pdf'].GlobalWorkerOptions.workerSrc = 'static/js/pdf.worker.min.js';
+        }
+
+        const dropzone = document.getElementById('upload-dropzone');
+        const fileInput = document.getElementById('file-input');
+        const indicator = document.getElementById('file-indicator');
+        const fileNameText = document.getElementById('file-name-text');
+        const removeBtn = document.getElementById('remove-file-btn');
+        const submitBtn = document.getElementById('submit-import-btn');
+
+        // Trigger click on input when dropzone clicked
+        dropzone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Update UI when file selected
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length > 0) {
+                showFile(fileInput.files[0]);
+            }
+        });
+
+        // Drag events
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                showFile(files[0]);
+            }
+        });
+
+        function showFile(file) {
+            fileNameText.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+            indicator.style.display = 'flex';
+            dropzone.style.display = 'none';
+        }
+
+        removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.value = '';
+            indicator.style.display = 'none';
+            dropzone.style.display = 'flex';
+            fileInput.required = true;
+        });
+
+        // Import processing
+        document.getElementById('import-cards-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (fileInput.files.length === 0) return;
+
+            const file = fileInput.files[0];
+            const name = file.name.toLowerCase();
+            const bancaAlvo = document.getElementById('banca_alvo').value;
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = 'Processando arquivo... <i class="fa-solid fa-spinner fa-spin"></i>';
+
+            if (name.endsWith('.txt')) {
+                // Read text file and send to Rust
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const text = evt.target.result;
+                    if (invoke) {
+                        invoke('import_txt', { userId: currentUser.id, filename: file.name, content: text })
+                            .then(num => {
+                                setFlashMessage(`Sucesso: ${num} cartões importados do arquivo TXT.`, 'success');
+                                window.location.href = 'dashboard.html';
+                            })
+                            .catch(err => {
+                                showFlash('Erro ao importar TXT: ' + err, 'danger');
+                                submitBtn.disabled = false;
+                                submitBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Processar e Importar';
+                            });
+                    }
+                };
+                reader.readAsText(file);
+            } else if (name.endsWith('.pdf')) {
+                // Read PDF file, extract text, and send text to Rust
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const arrayBuffer = evt.target.result;
+                    const pdfjsLib = window['pdfjs-dist/build/pdf'];
+
+                    if (!pdfjsLib) {
+                        showFlash('Biblioteca de PDF não inicializada.', 'danger');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Processar e Importar';
+                        return;
+                    }
+
+                    pdfjsLib.getDocument(arrayBuffer).promise.then(function(pdf) {
+                        let maxPages = pdf.numPages;
+                        let countPromises = [];
+                        
+                        for (let i = 1; i <= maxPages; i++) {
+                            countPromises.push(
+                                pdf.getPage(i).then(function(page) {
+                                    return page.getTextContent().then(function(textContent) {
+                                        return textContent.items.map(function(item) {
+                                            return item.str;
+                                        }).join(' ');
+                                    });
+                                })
+                            );
+                        }
+                        
+                        Promise.all(countPromises).then(function(pageTexts) {
+                            const fullText = pageTexts.join('\n');
+                            if (invoke) {
+                                invoke('import_pdf', {
+                                    userId: currentUser.id,
+                                    filename: file.name,
+                                    textContent: fullText,
+                                    bancaAlvo: bancaAlvo
+                                })
+                                .then(num => {
+                                    if (num > 0) {
+                                        setFlashMessage(`Sucesso: ${num} cartões autogerados a partir do PDF.`, 'success');
+                                    } else {
+                                        setFlashMessage('Nenhum cartão gerado. Verifique se o PDF contém questões comentadas.', 'warning');
+                                    }
+                                    window.location.href = 'dashboard.html';
+                                })
+                                .catch(err => {
+                                    showFlash('Erro no processamento do PDF: ' + err, 'danger');
+                                    submitBtn.disabled = false;
+                                    submitBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Processar e Importar';
+                                });
+                            }
+                        });
+                    }).catch(err => {
+                        showFlash('Erro ao carregar documento PDF: ' + err.message, 'danger');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Processar e Importar';
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showFlash('Formato não suportado. Envie .txt ou .pdf.', 'danger');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Processar e Importar';
+            }
+        });
+    </script>
+</body>
+</html>

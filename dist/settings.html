@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações - Cerebrum IA</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div id="app-header-container"></div>
+    
+    <main class="app-main-content">
+        <div class="content-container">
+            <div id="flash-messages-container"></div>
+            
+            <div class="settings-wrapper">
+                <h1 class="page-title"><i class="fa-solid fa-gear"></i> Configurações</h1>
+                <p class="page-subtitle">Personalize sua experiência de estudos</p>
+
+                <!-- Daily Limit Card (Questions) -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <i class="fa-solid fa-calendar-check settings-icon color-primary"></i>
+                        <div>
+                            <h2 class="settings-card-title">Limite Diário de Questões</h2>
+                            <p class="settings-card-desc">Defina quantas questões práticas você quer revisar por dia. O sistema ajusta os intervalos automaticamente para balancear as disciplinas.</p>
+                        </div>
+                    </div>
+
+                    <form class="settings-form" id="limit-form">
+                        <div class="limit-control">
+                            <div class="limit-presets">
+                                <button type="button" class="preset-btn" onclick="setLimit(10)">10</button>
+                                <button type="button" class="preset-btn" onclick="setLimit(20)">20</button>
+                                <button type="button" class="preset-btn recommended" onclick="setLimit(30)">30 <span class="rec-label">Recomendado</span></button>
+                                <button type="button" class="preset-btn" onclick="setLimit(50)">50</button>
+                                <button type="button" class="preset-btn" onclick="setLimit(100)">100</button>
+                            </div>
+                            <div class="limit-custom">
+                                <label class="filter-label">Personalizado:</label>
+                                <input type="number" id="limite-input" class="filter-input limit-num-input" min="1" max="500" placeholder="ex: 40">
+                                <button type="submit" class="btn-save">
+                                    <i class="fa-solid fa-floppy-disk"></i> Salvar
+                                </button>
+                            </div>
+                            <p class="limit-hint">Atual: <strong id="current-limit-lbl">30 cartões/dia</strong></p>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Concepts Limit Card -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <i class="fa-solid fa-lightbulb settings-icon" style="color: #a855f7;"></i>
+                        <div>
+                            <h2 class="settings-card-title">Limite Diário de Conceitos</h2>
+                            <p class="settings-card-desc">Defina quantos conceitos teóricos você quer revisar por dia. O sistema gerencia uma fila paralela independente.</p>
+                        </div>
+                    </div>
+
+                    <form class="settings-form" id="limit-concepts-form">
+                        <div class="limit-control">
+                            <div class="limit-presets">
+                                <button type="button" class="preset-btn" onclick="setLimitConcepts(10)">10</button>
+                                <button type="button" class="preset-btn recommended" onclick="setLimitConcepts(20)">20 <span class="rec-label">Recomendado</span></button>
+                                <button type="button" class="preset-btn" onclick="setLimitConcepts(30)">30</button>
+                                <button type="button" class="preset-btn" onclick="setLimitConcepts(50)">50</button>
+                            </div>
+                            <div class="limit-custom">
+                                <label class="filter-label">Personalizado:</label>
+                                <input type="number" id="limite-concepts-input" class="filter-input limit-num-input" min="1" max="500" placeholder="ex: 20">
+                                <button type="submit" class="btn-save" style="background: #a855f7; border: none; box-shadow: 0 4px 12px rgba(168, 85, 247, 0.2);">
+                                    <i class="fa-solid fa-floppy-disk"></i> Salvar
+                                </button>
+                            </div>
+                            <p class="limit-hint">Atual: <strong id="current-limit-concepts-lbl">20 conceitos/dia</strong></p>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Discipline Weights Card -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <i class="fa-solid fa-chart-pie settings-icon" style="color: #10b981;"></i>
+                        <div>
+                            <h2 class="settings-card-title">Distribuição por Disciplina</h2>
+                            <p class="settings-card-desc">Ajuste o peso de cada disciplina na sua fila diária. Se os pesos forem iguais, o sistema equilibrará as questões automaticamente de acordo com o backlog pendente de cada matéria.</p>
+                        </div>
+                    </div>
+
+                    <div class="weights-control" style="margin-top: 1.5rem;">
+                        <div id="materia-weights-list" style="display: flex; flex-direction: column; gap: 1.2rem;">
+                            <!-- Dynamically loaded -->
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; border-top: 1px solid var(--border-color, #374151); padding-top: 1rem; flex-wrap: wrap; gap: 1rem;">
+                            <span id="weights-total-lbl" style="font-weight: 600; font-size: 0.95rem;">Total: 100%</span>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button type="button" class="preset-btn" onclick="distributeEqually()" style="padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.85rem; border: 1px solid var(--border-color, #374151); background: transparent; cursor: pointer; color: var(--text-color, #f3f4f6);">Igualar Pesos</button>
+                                <button type="button" class="btn-save" onclick="saveWeights()" style="background: #10b981; border: none; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2); margin: 0; padding: 0.5rem 1.2rem; border-radius: 6px; cursor: pointer; color: white; display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
+                                    <i class="fa-solid fa-floppy-disk"></i> Salvar Distribuição
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Theme Card -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <i class="fa-solid fa-circle-half-stroke settings-icon color-warning"></i>
+                        <div>
+                            <h2 class="settings-card-title">Aparência</h2>
+                            <p class="settings-card-desc">Alterne entre o modo escuro e o modo claro. A preferência é salva na sua conta.</p>
+                        </div>
+                    </div>
+
+                    <div class="theme-toggle-group">
+                        <label class="theme-option" id="theme-dark-opt">
+                            <input type="radio" name="tema" id="theme-dark-radio" value="dark" onchange="changeTheme('dark')">
+                            <i class="fa-solid fa-moon"></i>
+                            <span>Modo Escuro</span>
+                        </label>
+                        <label class="theme-option" id="theme-light-opt">
+                            <input type="radio" name="tema" id="theme-light-radio" value="light" onchange="changeTheme('light')">
+                            <i class="fa-solid fa-sun"></i>
+                            <span>Modo Claro</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- DB Maintenance Card -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <i class="fa-solid fa-screwdriver-wrench settings-icon" style="color: #ef4444;"></i>
+                        <div>
+                            <h2 class="settings-card-title">Manutenção do Banco de Dados</h2>
+                            <p class="settings-card-desc">Remova registros duplicados redundantes e expurgue cartões desconfigurados automaticamente.</p>
+                        </div>
+                    </div>
+
+                    <div class="maintenance-controls" style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem;">
+                        <button type="button" class="btn-save" id="btn-clean-duplicates" style="background: linear-gradient(135deg, #ef4444, #b91c1c); border: none; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);">
+                            <i class="fa-solid fa-copy"></i> Excluir Duplicatas
+                        </button>
+                        <button type="button" class="btn-save" id="btn-clean-malformed" style="background: linear-gradient(135deg, #f97316, #c2410c); border: none; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);">
+                            <i class="fa-solid fa-trash-can"></i> Limpar Desconfigurados
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="app-footer-container"></div>
+    
+    <script src="static/js/common.js"></script>
+    <script>
+        function loadSettings() {
+            if (!currentUser) return;
+
+            // Set current daily limit
+            const limit = currentUser.limite_diario || 30;
+            document.getElementById('limite-input').value = limit;
+            document.getElementById('current-limit-lbl').innerText = `${limit} cartões/dia`;
+
+            // Set current concepts limit
+            const limitConcepts = currentUser.limite_conceitos || 20;
+            document.getElementById('limite-concepts-input').value = limitConcepts;
+            document.getElementById('current-limit-concepts-lbl').innerText = `${limitConcepts} conceitos/dia`;
+
+            // Set theme radio state
+            const theme = currentUser.tema || 'dark';
+            if (theme === 'dark') {
+                document.getElementById('theme-dark-radio').checked = true;
+                document.getElementById('theme-dark-opt').classList.add('active');
+                document.getElementById('theme-light-opt').classList.remove('active');
+            } else {
+                document.getElementById('theme-light-radio').checked = true;
+                document.getElementById('theme-light-opt').classList.add('active');
+                document.getElementById('theme-dark-opt').classList.remove('active');
+            }
+        }
+
+        function setLimit(val) {
+            document.getElementById('limite-input').value = val;
+            saveLimit(val);
+        }
+
+        document.getElementById('limit-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = parseInt(document.getElementById('limite-input').value);
+            saveLimit(val);
+        });
+
+        function saveLimit(limit) {
+            if (invoke) {
+                invoke('save_settings', { userId: currentUser.id, action: 'limite', value: String(limit) })
+                    .then(() => {
+                        currentUser.limite_diario = limit;
+                        localStorage.setItem('cerebrum_user', JSON.stringify(currentUser));
+                        setFlashMessage(`Limite diário de questões atualizado para ${limit} cartões.`, 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao atualizar limite: ' + err, 'danger');
+                    });
+            }
+        }
+
+        function setLimitConcepts(val) {
+            document.getElementById('limite-concepts-input').value = val;
+            saveLimitConcepts(val);
+        }
+
+        document.getElementById('limit-concepts-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = parseInt(document.getElementById('limite-concepts-input').value);
+            saveLimitConcepts(val);
+        });
+
+        function saveLimitConcepts(limit) {
+            if (invoke) {
+                invoke('save_settings', { userId: currentUser.id, action: 'limite_conceitos', value: String(limit) })
+                    .then(() => {
+                        currentUser.limite_conceitos = limit;
+                        localStorage.setItem('cerebrum_user', JSON.stringify(currentUser));
+                        setFlashMessage(`Limite diário de conceitos atualizado para ${limit} itens.`, 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao atualizar limite de conceitos: ' + err, 'danger');
+                    });
+            }
+        }
+
+        function changeTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            if (invoke) {
+                invoke('save_settings', { userId: currentUser.id, action: 'tema', value: theme })
+                    .then(() => {
+                        currentUser.tema = theme;
+                        localStorage.setItem('cerebrum_user', JSON.stringify(currentUser));
+                        // Toggle labels active state
+                        if (theme === 'dark') {
+                            document.getElementById('theme-dark-opt').classList.add('active');
+                            document.getElementById('theme-light-opt').classList.remove('active');
+                        } else {
+                            document.getElementById('theme-light-opt').classList.add('active');
+                            document.getElementById('theme-dark-opt').classList.remove('active');
+                        }
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao salvar tema: ' + err, 'danger');
+                    });
+            }
+        }
+
+        document.getElementById('btn-clean-duplicates').addEventListener('click', () => {
+            if (!confirm('Tem certeza que deseja excluir todos os cartões duplicados (com perguntas e respostas idênticas)? Esta ação é definitiva.')) {
+                return;
+            }
+
+            if (invoke) {
+                invoke('save_settings', { userId: currentUser.id, action: 'excluir_duplicatas', value: '' })
+                    .then(() => {
+                        setFlashMessage('Sucesso: Cartões duplicados excluídos!', 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao excluir duplicatas: ' + err, 'danger');
+                    });
+            }
+        });
+
+        document.getElementById('btn-clean-malformed').addEventListener('click', () => {
+            if (!confirm('Tem certeza que deseja remover todos os cartões desconfigurados/malformados? Esta ação é definitiva.')) {
+                return;
+            }
+
+            if (invoke) {
+                invoke('save_settings', { userId: currentUser.id, action: 'limpar_malformados', value: '' })
+                    .then(() => {
+                        setFlashMessage('Sucesso: Cartões desconfigurados excluídos!', 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao limpar desconfigurados: ' + err, 'danger');
+                    });
+            }
+        });
+
+        let activeConcursoId = currentUser ? currentUser.active_concurso_id : null;
+        let materiasWeights = [];
+
+        function loadMateriaWeights() {
+            if (!currentUser || !activeConcursoId) return;
+            if (invoke) {
+                invoke('get_materia_weights', { userId: currentUser.id, concursoId: activeConcursoId })
+                    .then(weights => {
+                        materiasWeights = weights;
+                        renderWeights();
+                    })
+                    .catch(err => {
+                        console.error("Erro ao carregar pesos:", err);
+                    });
+            }
+        }
+
+        function renderWeights() {
+            const listEl = document.getElementById('materia-weights-list');
+            listEl.innerHTML = '';
+            
+            if (materiasWeights.length === 0) {
+                listEl.innerHTML = '<p style="color: var(--text-muted, #9ca3af);">Nenhuma disciplina encontrada.</p>';
+                return;
+            }
+
+            materiasWeights.forEach((m, idx) => {
+                const percent = Math.round(m.peso * 100);
+                const itemEl = document.createElement('div');
+                itemEl.style.display = 'flex';
+                itemEl.style.flexDirection = 'column';
+                itemEl.style.gap = '0.5rem';
+                
+                itemEl.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: 500;">
+                        <span>${m.materia_nome}</span>
+                        <span id="weight-lbl-${idx}" style="color: #10b981; font-weight: 600;">${percent}%</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <input type="range" min="0" max="100" value="${percent}" oninput="updateWeightValue(${idx}, this.value)" style="flex: 1; accent-color: #10b981; height: 6px; border-radius: 3px; background: var(--border-color, #374151); outline: none;">
+                    </div>
+                `;
+                listEl.appendChild(itemEl);
+            });
+
+            updateTotalLabel();
+        }
+
+        function updateWeightValue(idx, val) {
+            const percent = parseInt(val);
+            document.getElementById(`weight-lbl-${idx}`).innerText = `${percent}%`;
+            
+            // Update in memory
+            materiasWeights[idx].peso = percent / 100;
+            updateTotalLabel();
+        }
+
+        function updateTotalLabel() {
+            let sum = 0;
+            materiasWeights.forEach(m => {
+                sum += Math.round(m.peso * 100);
+            });
+            const lbl = document.getElementById('weights-total-lbl');
+            lbl.innerText = `Total: ${sum}%`;
+            if (sum === 100) {
+                lbl.style.color = '#10b981';
+            } else {
+                lbl.style.color = '#ef4444';
+            }
+        }
+
+        function distributeEqually() {
+            if (materiasWeights.length === 0) return;
+            const equalPeso = 1 / materiasWeights.length;
+            materiasWeights.forEach(m => {
+                m.peso = equalPeso;
+            });
+            renderWeights();
+        }
+
+        function saveWeights() {
+            let sum = 0;
+            materiasWeights.forEach(m => {
+                sum += Math.round(m.peso * 100);
+            });
+
+            if (sum !== 100) {
+                alert(`A soma dos pesos deve ser exatamente 100%. Atualmente é ${sum}%. Ajuste os valores ou clique em "Igualar Pesos".`);
+                return;
+            }
+
+            if (invoke) {
+                invoke('save_materia_weights', { userId: currentUser.id, weights: materiasWeights })
+                    .then(() => {
+                        setFlashMessage('Distribuição de pesos atualizada com sucesso!', 'success');
+                        window.location.reload();
+                    })
+                    .catch(err => {
+                        showFlash('Erro ao salvar pesos: ' + err, 'danger');
+                    });
+            }
+        }
+
+        loadSettings();
+        loadMateriaWeights();
+    </script>
+</body>
+</html>
