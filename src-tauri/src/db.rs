@@ -81,11 +81,14 @@ pub fn init_db(conn: &Connection) -> Result<()> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS concurso (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nome VARCHAR(100) UNIQUE NOT NULL,
-            descricao TEXT
+            usuario_id INTEGER,
+            nome VARCHAR(100) NOT NULL,
+            descricao TEXT,
+            FOREIGN KEY(usuario_id) REFERENCES user(id) ON DELETE CASCADE
         )",
         [],
     )?;
+
 
     conn.execute(
         "CREATE TABLE IF NOT EXISTS materia (
@@ -297,6 +300,50 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )?;
     }
 
+    // Check if concurso table has usuario_id column, if not migrate it
+    let has_user_id = {
+        let mut stmt = conn.prepare("PRAGMA table_info(concurso)")?;
+        let mut rows = stmt.query([])?;
+        let mut found = false;
+        while let Some(row) = rows.next()? {
+            let col_name: String = row.get(1)?;
+            if col_name == "usuario_id" {
+                found = true;
+                break;
+            }
+        }
+        found
+    };
+
+    if !has_user_id {
+        println!("[Migration] Migrating 'concurso' table to support multi-user isolation...");
+        // 1. Rename table
+        let _ = conn.execute("ALTER TABLE concurso RENAME TO concurso_old", []);
+        
+        // 2. Create new table without UNIQUE constraint on nome but with usuario_id
+        conn.execute(
+            "CREATE TABLE concurso (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER,
+                nome VARCHAR(100) NOT NULL,
+                descricao TEXT,
+                FOREIGN KEY(usuario_id) REFERENCES user(id) ON DELETE CASCADE
+            )",
+            [],
+        )?;
+        
+        // 3. Copy data, default usuario_id to first user ID or 1 (assuming user 1 is Pedro)
+        let _ = conn.execute(
+            "INSERT INTO concurso (id, nome, descricao, usuario_id)
+             SELECT id, nome, descricao, COALESCE((SELECT id FROM user LIMIT 1), 1) FROM concurso_old",
+            [],
+        );
+        
+        // 4. Drop old table
+        let _ = conn.execute("DROP TABLE concurso_old", []);
+        println!("[Migration] 'concurso' table migrated successfully.");
+    }
+
     Ok(())
 }
 
@@ -426,15 +473,35 @@ pub fn db_register(username: &str, email: &str, password: &str) -> Result<Value,
         return Err("Usuário ou e-mail já cadastrado.".to_string());
     }
 
-    let default_concurso_id: Option<i64> = conn.query_row("SELECT id FROM concurso LIMIT 1", [], |row| row.get(0)).ok();
     let hashed = hash_password(password);
 
+    // 1. Insert user with active_concurso_id = NULL initially
     conn.execute(
-        "INSERT INTO user (username, email, password_hash, active_concurso_id, limite_diario, tema) VALUES (?, ?, ?, ?, 30, 'dark')",
-        params![username, email, hashed, default_concurso_id],
+        "INSERT INTO user (username, email, password_hash, active_concurso_id, limite_diario, tema) VALUES (?, ?, ?, NULL, 30, 'dark')",
+        params![username, email, hashed],
     ).map_err(|e| e.to_string())?;
 
     let new_id = conn.last_insert_rowid();
+
+    // 2. Create default concurso for this user
+    conn.execute(
+        "INSERT INTO concurso (usuario_id, nome, descricao) VALUES (?, 'Meus Estudos', 'Meu primeiro baralho de cartões')",
+        params![new_id],
+    ).map_err(|e| e.to_string())?;
+
+    let default_concurso_id = conn.last_insert_rowid();
+
+    // 3. Create default Materia geral for this concurso
+    conn.execute(
+        "INSERT INTO materia (concurso_id, nome) VALUES (?, 'Geral')",
+        [default_concurso_id],
+    ).map_err(|e| e.to_string())?;
+
+    // 4. Update user's active_concurso_id to the default concurso
+    conn.execute(
+        "UPDATE user SET active_concurso_id = ? WHERE id = ?",
+        params![default_concurso_id, new_id],
+    ).map_err(|e| e.to_string())?;
 
     Ok(json!({
         "id": new_id,
@@ -542,9 +609,9 @@ pub fn db_get_dashboard(user_id: i64) -> Result<Value, String> {
         }
     }
 
-    // Get all concursos
-    let mut stmt = conn.prepare("SELECT id, nome, descricao FROM concurso").map_err(|e| e.to_string())?;
-    let concursos = stmt.query_map([], |row| {
+    // Get all concursos for this user only
+    let mut stmt = conn.prepare("SELECT id, nome, descricao FROM concurso WHERE usuario_id = ?").map_err(|e| e.to_string())?;
+    let concursos = stmt.query_map([user_id], |row| {
         Ok(json!({
             "id": row.get::<_, i64>(0)?,
             "nome": row.get::<_, String>(1)?,
@@ -2410,16 +2477,16 @@ pub fn db_save_settings(user_id: i64, action: &str, value: &str) -> Result<(), S
 pub fn db_create_concurso(user_id: i64, nome: &str, descricao: &str) -> Result<(), String> {
     let conn = get_conn().map_err(|e| e.to_string())?;
     
-    // Check if exists
-    let exists: i64 = conn.query_row("SELECT COUNT(*) FROM concurso WHERE nome = ?", [nome], |row| row.get(0))
+    // Check if exists for this user
+    let exists: i64 = conn.query_row("SELECT COUNT(*) FROM concurso WHERE nome = ? AND usuario_id = ?", params![nome, user_id], |row| row.get(0))
         .map_err(|e| e.to_string())?;
     if exists > 0 {
-        return Err("Já existe um concurso com este nome.".to_string());
+        return Err("Já existe um concurso com este nome nos seus estudos.".to_string());
     }
 
     conn.execute(
-        "INSERT INTO concurso (nome, descricao) VALUES (?, ?)",
-        params![nome, descricao]
+        "INSERT INTO concurso (usuario_id, nome, descricao) VALUES (?, ?, ?)",
+        params![user_id, nome, descricao]
     ).map_err(|e| e.to_string())?;
     
     let concurso_id = conn.last_insert_rowid();
@@ -2442,9 +2509,9 @@ pub fn db_create_concurso(user_id: i64, nome: &str, descricao: &str) -> Result<(
 pub fn db_delete_concurso(user_id: i64, concurso_id: i64) -> Result<(), String> {
     let conn = get_conn().map_err(|e| e.to_string())?;
     
-    conn.execute("DELETE FROM concurso WHERE id = ?", [concurso_id]).map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM concurso WHERE id = ? AND usuario_id = ?", params![concurso_id, user_id]).map_err(|e| e.to_string())?;
     
-    // If active, fallback to first remaining concurso
+    // If active, fallback to first remaining concurso for this user
     let active_id: Option<i64> = conn.query_row(
         "SELECT active_concurso_id FROM user WHERE id = ?",
         [user_id],
@@ -2452,7 +2519,7 @@ pub fn db_delete_concurso(user_id: i64, concurso_id: i64) -> Result<(), String> 
     ).ok();
 
     if active_id == Some(concurso_id) || active_id.is_none() {
-        let remaining_id: Option<i64> = conn.query_row("SELECT id FROM concurso LIMIT 1", [], |row| row.get(0)).ok();
+        let remaining_id: Option<i64> = conn.query_row("SELECT id FROM concurso WHERE usuario_id = ? LIMIT 1", [user_id], |row| row.get(0)).ok();
         conn.execute("UPDATE user SET active_concurso_id = ? WHERE id = ?", params![remaining_id, user_id]).ok();
     }
 
