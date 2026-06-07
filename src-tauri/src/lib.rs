@@ -134,7 +134,7 @@ fn validate_feynman_explanation(userId: i64, assunto: String, explanation: Strin
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Se estiver rodando na nuvem (Render/Linux) ou se receber a flag --server
-    let is_server_only = std::env::var("CLOUDFLARE_WORKER_URL").is_ok() 
+    let is_server_only = std::env::var("DATABASE_SYNC_URL").is_ok() 
         || std::env::args().any(|arg| arg == "--server");
 
     if is_server_only {
@@ -240,26 +240,27 @@ pub fn run() {
 }
 
 fn download_db_from_cloud() -> Result<(), String> {
-    let url = match std::env::var("CLOUDFLARE_WORKER_URL") {
+    let url = match std::env::var("DATABASE_SYNC_URL") {
         Ok(val) => val,
         Err(_) => {
-            println!("[Cloud Sync] CLOUDFLARE_WORKER_URL não configurada. Pulando download.");
+            println!("[Cloud Sync] DATABASE_SYNC_URL não configurada. Pulando download.");
             return Ok(());
         }
     };
-    let token = match std::env::var("CLOUDFLARE_AUTH_TOKEN") {
+    let token = match std::env::var("DATABASE_SYNC_TOKEN") {
         Ok(val) => val,
         Err(_) => {
-            println!("[Cloud Sync] CLOUDFLARE_AUTH_TOKEN não configurada. Pulando download.");
+            println!("[Cloud Sync] DATABASE_SYNC_TOKEN não configurada. Pulando download.");
             return Ok(());
         }
     };
         
     let local_path = sync::get_local_db_path();
     
-    println!("[Cloud Sync] Baixando banco de dados do Cloudflare R2...");
+    println!("[Cloud Sync] Baixando banco de dados do Supabase Storage...");
     let response = ureq::get(&url)
-        .set("X-Auth-Token", &token)
+        .set("Authorization", &format!("Bearer {}", token))
+        .set("apikey", &token)
         .call();
         
     match response {
@@ -289,11 +290,11 @@ fn download_db_from_cloud() -> Result<(), String> {
 }
 
 fn upload_db_to_cloud() -> Result<(), String> {
-    let url = match std::env::var("CLOUDFLARE_WORKER_URL") {
+    let url = match std::env::var("DATABASE_SYNC_URL") {
         Ok(val) => val,
         Err(_) => return Ok(()),
     };
-    let token = match std::env::var("CLOUDFLARE_AUTH_TOKEN") {
+    let token = match std::env::var("DATABASE_SYNC_TOKEN") {
         Ok(val) => val,
         Err(_) => return Ok(()),
     };
@@ -305,9 +306,11 @@ fn upload_db_to_cloud() -> Result<(), String> {
     
     let file_bytes = std::fs::read(&local_path).map_err(|e| e.to_string())?;
     
-    println!("[Cloud Sync] Enviando banco de dados para o Cloudflare R2...");
-    let response = ureq::put(&url)
-        .set("X-Auth-Token", &token)
+    println!("[Cloud Sync] Enviando banco de dados para o Supabase Storage...");
+    let response = ureq::post(&url)
+        .set("Authorization", &format!("Bearer {}", token))
+        .set("apikey", &token)
+        .set("x-upsert", "true")
         .set("Content-Type", "application/octet-stream")
         .send_bytes(&file_bytes);
         
