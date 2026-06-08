@@ -140,6 +140,10 @@ pub fn run() {
     if is_server_only {
         println!("[Server Mode] Iniciando em modo exclusivo de servidor...");
         
+        if let Err(e) = download_db_from_cloud() {
+            println!("[Server Mode] Erro no download inicial: {}", e);
+        }
+
         match db::get_conn() {
             Ok(conn) => {
                 if let Err(e) = db::init_db(&conn) {
@@ -149,10 +153,6 @@ pub fn run() {
             Err(e) => {
                 println!("[Server Mode] Falha ao abrir conexão de banco: {}", e);
             }
-        }
-
-        if let Err(e) = download_db_from_cloud() {
-            println!("[Server Mode] Erro no download inicial: {}", e);
         }
 
         run_http_server_blocking();

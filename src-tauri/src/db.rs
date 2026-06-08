@@ -208,6 +208,7 @@ pub fn init_db(conn: &Connection) -> Result<()> {
     }
 
     // FSRS v3.5 Migrations
+    let _ = conn.execute("ALTER TABLE concurso ADD COLUMN usuario_id INTEGER", []);
     let _ = conn.execute("ALTER TABLE progresso_card ADD COLUMN stability REAL DEFAULT 0.0", []);
     let _ = conn.execute("ALTER TABLE progresso_card ADD COLUMN difficulty REAL DEFAULT 0.0", []);
     let _ = conn.execute("ALTER TABLE progresso_card ADD COLUMN retencao_alvo REAL DEFAULT 0.90", []);
