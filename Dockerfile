@@ -28,6 +28,7 @@ COPY src-tauri/src ./src-tauri/src
 COPY src-tauri/build.rs ./src-tauri/
 COPY src-tauri/tauri.conf.json ./src-tauri/
 COPY src-tauri/capabilities ./src-tauri/capabilities
+COPY src-tauri/icons ./src-tauri/icons
 COPY dist ./dist
 
 # Rebuild the application
