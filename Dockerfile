@@ -39,10 +39,12 @@ FROM debian:bookworm-slim
 
 WORKDIR /app
 
-# Install runtime dependencies (sqlite, openssl, ca-certificates)
+# Install runtime dependencies (sqlite, openssl, ca-certificates, and Tauri runtime libraries)
 RUN apt-get update && apt-get install -y \
     ca-certificates \
     libsqlite3-0 \
+    libgtk-3-0 \
+    libwebkit2gtk-4.1-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the compiled binary from builder
