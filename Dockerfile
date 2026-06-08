@@ -28,6 +28,7 @@ COPY src-tauri/src ./src-tauri/src
 COPY src-tauri/build.rs ./src-tauri/
 COPY src-tauri/tauri.conf.json ./src-tauri/
 COPY src-tauri/capabilities ./src-tauri/capabilities
+COPY dist ./dist
 
 # Rebuild the application
 RUN touch src-tauri/src/main.rs && cargo build --release --manifest-path src-tauri/Cargo.toml
