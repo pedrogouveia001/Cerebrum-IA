@@ -75,6 +75,7 @@ function renderHeader() {
         navHtml = `
             <a href="dashboard.html" class="nav-link"><i class="fa-solid fa-chart-line"></i> Painel</a>
             <a href="study.html" class="nav-link"><i class="fa-solid fa-graduation-cap"></i> Estudar</a>
+            <a href="chat.html" class="nav-link"><i class="fa-solid fa-robot"></i> Tutor IA</a>
             <a href="conceitos.html" class="nav-link"><i class="fa-solid fa-lightbulb"></i> Conceitos</a>
             <a href="stats.html" class="nav-link"><i class="fa-solid fa-chart-pie"></i> Estatísticas</a>
             <a href="baralho.html" class="nav-link"><i class="fa-solid fa-layer-group"></i> Baralho</a>

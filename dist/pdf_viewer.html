@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, Segoe UI, sans-serif; background: #2b2d31; color: #f1f5f9; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .bar {
+    height: 42px; background: #1e1f22; border-bottom: 1px solid #3f4147;
+    display: flex; align-items: center; justify-content: center; gap: 10px; flex-shrink: 0; padding: 0 12px;
+  }
+  button {
+    padding: 4px 10px; border-radius: 6px; border: 1px solid #4e5058;
+    background: #2b2d31; color: #fff; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  }
+  button:hover { background: #dc2626; border-color: #dc2626; }
+  input {
+    width: 56px; text-align: center; padding: 3px 6px; border-radius: 6px;
+    border: 1px solid #4e5058; background: #1e1f22; color: #fff; font-size: 12.5px;
+  }
+  .stage {
+    flex: 1; overflow: auto; display: flex; flex-direction: column;
+    align-items: center; gap: 14px; padding: 16px;
+  }
+  .page-slot {
+    background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    min-height: 400px; flex-shrink: 0;
+  }
+  .page-slot canvas { display: block; }
+  .msg { margin: auto; color: #94a3b8; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <button onclick="scrollToPage(curPage - 1)">← Anterior</button>
+    <span style="font-size:12.5px;">Pág. <input id="pg-in" type="number" min="1" value="1" onchange="scrollToPage(Number(this.value))" /> / <span id="pg-tot">?</span></span>
+    <button onclick="scrollToPage(curPage + 1)">Próxima →</button>
+    <span style="width:12px;"></span>
+    <button onclick="setZoom(scale - 0.2)">−</button>
+    <span id="zoom-lbl" style="font-size:12px; min-width:44px; text-align:center;">120%</span>
+    <button onclick="setZoom(scale + 0.2)">+</button>
+  </div>
+  <div class="stage" id="stage">
+    <div id="status" class="msg">Carregando PDF...</div>
+  </div>
+<script src="/static/js/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/js/pdf.worker.min.js';
+  const params = new URLSearchParams(location.search);
+  const filePath = params.get('path');
+  let curPage = Math.max(1, Number(params.get('page') || 1));
+  let scale = 1.2;
+  let pdfDoc = null;
+  let observer = null;
+  let renderedScale = new Map();
+
+  async function renderSlot(slot) {
+    const num = Number(slot.dataset.page);
+    if (renderedScale.get(num) === scale) return;
+    renderedScale.set(num, scale);
+    const page = await pdfDoc.getPage(num);
+    const viewport = page.getViewport({ scale });
+    slot.style.width = viewport.width + 'px';
+    slot.style.height = viewport.height + 'px';
+    let canvas = slot.querySelector('canvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      slot.innerHTML = '';
+      slot.appendChild(canvas);
+    }
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  }
+
+  async function buildPages(targetPage) {
+    const stage = document.getElementById('stage');
+    stage.innerHTML = '';
+    renderedScale.clear();
+    if (observer) observer.disconnect();
+
+    const firstPage = await pdfDoc.getPage(1);
+    const baseVp = firstPage.getViewport({ scale });
+
+    observer = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          renderSlot(e.target);
+          curPage = Number(e.target.dataset.page);
+          document.getElementById('pg-in').value = curPage;
+        }
+      }
+    }, { root: stage, rootMargin: '400px 0px', threshold: 0.1 });
+
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'page-slot';
+      slot.dataset.page = String(i);
+      slot.style.width = baseVp.width + 'px';
+      slot.style.height = baseVp.height + 'px';
+      stage.appendChild(slot);
+      observer.observe(slot);
+    }
+
+    scrollToPage(targetPage);
+  }
+
+  function scrollToPage(n) {
+    if (!pdfDoc) return;
+    const target = Math.max(1, Math.min(pdfDoc.numPages, n));
+    curPage = target;
+    document.getElementById('pg-in').value = target;
+    const slot = document.querySelector(`.page-slot[data-page="${target}"]`);
+    if (slot) {
+      slot.scrollIntoView({ behavior: 'auto', block: 'start' });
+      renderSlot(slot);
+    }
+  }
+
+  function setZoom(s) {
+    if (!pdfDoc) return;
+    const keepPage = curPage;
+    scale = Math.max(0.6, Math.min(2.6, Number(s.toFixed(1))));
+    document.getElementById('zoom-lbl').textContent = Math.round(scale * 100) + '%';
+    buildPages(keepPage);
+  }
+
+  if (!filePath) {
+    document.getElementById('status').textContent = 'Nenhum PDF selecionado.';
+  } else {
+    pdfjsLib.getDocument('/api/pdf?path=' + encodeURIComponent(filePath)).promise
+      .then(doc => {
+        pdfDoc = doc;
+        document.getElementById('pg-tot').textContent = doc.numPages;
+        buildPages(curPage);
+      })
+      .catch(err => {
+        document.getElementById('status').textContent = 'Erro ao abrir PDF: ' + err.message;
+      });
+  }
+</script>
+</body>
+</html>

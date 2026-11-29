@@ -7,3 +7,15 @@ venv/
 .DS_Store
 *.zip
 *.log
+
+# Dados locais e conteudo de cursinhos (nunca publicar)
+*.db
+*.apkg
+review/
+cerebrum_app.log
+# scripts pontuais ligados ao meu acervo pessoal
+cerebrum/gran_ti_watcher.py
+cerebrum/import_ti.py
+cerebrum/fix_ti_final.py
+cerebrum/fix_cards.py
+cerebrum/apply_review.py

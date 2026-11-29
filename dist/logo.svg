@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Contorno simétrico do cérebro (hemisfério esquerdo e direito) -->
+  <g stroke="#DC2626" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Linha central -->
+    <path d="M32 10 V54"/>
+    <!-- Hemisfério esquerdo -->
+    <path d="M32 13 C28 8, 19 9, 17 15 C11 16, 8 22, 11 28 C7 32, 8 40, 14 43 C13 49, 19 54, 25 53 C28 56, 32 54, 32 51"/>
+    <!-- Hemisfério direito -->
+    <path d="M32 13 C36 8, 45 9, 47 15 C53 16, 56 22, 53 28 C57 32, 56 40, 50 43 C51 49, 45 54, 39 53 C36 56, 32 54, 32 51"/>
+    <!-- Trilhas de circuito internas -->
+    <path d="M32 28 H22 L18 24"/>
+    <path d="M32 34 H21"/>
+    <path d="M25 18 V23"/>
+    <path d="M32 28 H42 L46 24"/>
+    <path d="M32 34 H43"/>
+    <path d="M39 18 V23"/>
+  </g>
+  <!-- Nós de circuito -->
+  <g fill="#DC2626">
+    <circle cx="25" cy="18" r="2.6"/>
+    <circle cx="18" cy="24" r="2.3"/>
+    <circle cx="21" cy="43" r="2.8"/>
+    <circle cx="39" cy="18" r="2.6"/>
+    <circle cx="46" cy="24" r="2.3"/>
+    <circle cx="43" cy="43" r="2.8"/>
+  </g>
+</svg>
