@@ -399,6 +399,28 @@ body.fancy:not(.flat) .hitem#cerebrum_simulados:hover,
     background: var(--color-success-soft) !important;
     color: var(--color-success) !important;
 }
+body.fancy .hitem#cerebrum_theme,
+body.fancy:not(.flat) .hitem#cerebrum_theme,
+#cerebrum_theme {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 30px !important;
+    height: 30px !important;
+    padding: 0 !important;
+    margin-left: 4px !important;
+    border-radius: 999px !important;
+    color: var(--text-muted) !important;
+}
+body.fancy .hitem#cerebrum_theme:hover,
+body.fancy:not(.flat) .hitem#cerebrum_theme:hover,
+#cerebrum_theme:hover {
+    background: var(--bg-card-row-hover) !important;
+    color: var(--color-primary) !important;
+}
+#cerebrum_theme svg {
+    display: block !important;
+}
 """
 
 _DECK_BROWSER_CSS = _CLEAN_VARS_CSS + """

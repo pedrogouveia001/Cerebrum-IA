@@ -915,6 +915,40 @@ def _toggle_dock() -> None:
             dock.sync_card(mw.reviewer.card)
 
 
+_SUN_SVG = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/>'
+    '<path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>'
+    '<path d="M2 12h2"/><path d="M20 12h2"/>'
+    '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>'
+)
+_MOON_SVG = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
+)
+
+
+def _toggle_theme() -> None:
+    if not _ANKI_AVAILABLE or not mw:
+        return
+    try:
+        from aqt.theme import Theme, theme_manager
+
+        dark_now = is_night_mode()
+        target = Theme.LIGHT if dark_now else Theme.DARK
+        mw.pm.set_theme(target)
+        theme_manager.apply_style()
+        _on_theme_did_change()
+        if getattr(mw, "toolbar", None):
+            mw.toolbar.draw()
+        mw.reset()
+        tooltip("Modo claro ativado." if dark_now else "Modo escuro ativado.")
+    except Exception as exc:
+        tooltip(f"Erro ao alternar tema: {exc}")
+
+
 def _on_top_toolbar_links(links: list[str], toolbar: Any) -> None:
     try:
         links[:] = [
@@ -947,6 +981,20 @@ def _on_top_toolbar_links(links: list[str], toolbar: Any) -> None:
                 _toggle_dock,
                 tip="Abrir/ocultar Tutor Antigravity + RAG (Ctrl+Shift+R)",
                 id="cerebrum_rag",
+            )
+        )
+        dark_now = is_night_mode()
+        links.append(
+            toolbar.create_link(
+                "cerebrum_theme",
+                _SUN_SVG if dark_now else _MOON_SVG,
+                _toggle_theme,
+                tip=(
+                    "Alternar para modo claro (Ctrl+Shift+D)"
+                    if dark_now
+                    else "Alternar para modo escuro (Ctrl+Shift+D)"
+                ),
+                id="cerebrum_theme",
             )
         )
     except Exception:
@@ -1102,6 +1150,11 @@ def _on_main_window_init() -> None:
     act.setShortcut(QKeySequence("Ctrl+Shift+R"))
     act.triggered.connect(_toggle_dock)
     mw.form.menuTools.addAction(act)
+
+    act_theme = QAction("Alternar Modo Claro / Escuro", mw)
+    act_theme.setShortcut(QKeySequence("Ctrl+Shift+D"))
+    act_theme.triggered.connect(_toggle_theme)
+    mw.form.menuTools.addAction(act_theme)
 
 
 if _ANKI_AVAILABLE:

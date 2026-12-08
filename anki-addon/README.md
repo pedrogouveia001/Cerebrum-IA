@@ -86,4 +86,5 @@ Exemplo de `config.json` local:
 - `Ctrl+Shift+R`: abrir/ocultar o painel lateral **Cerebrum.IA Tutor**.
 - `Ctrl+Shift+E`: abrir a janela **Análise por Disciplina e Assunto**.
 - `Ctrl+Shift+M`: abrir a janela **Simulados com IA e Dashboard**.
+- `Ctrl+Shift+D` (ou botão Sol/Lua na navbar): alternar rapidamente entre modo claro e modo escuro.
 - `Enter` / `Shift+Enter` no compositor do Tutor: enviar pergunta / quebrar linha.
