@@ -28,6 +28,11 @@ Integração nativa do **Cerebrum.IA** para **Anki Desktop (Qt6 / WebView)** con
    - **Análise Diária (Raio-X do Dia)** com navegação de datas (`◀`, seletor de data, `▶`, `Hoje`), clique direto em pontos/barras dos gráficos temporais, distribuição por hora (`00h–23h`) e tabelas do dia.
    - Ranking dinâmico de **Pontos de Atenção** e tabela pesquisável por assunto (`topico::`).
 
+5. **Simulados com IA e Dashboard Dedicado (`Ctrl+Shift+M` / botão `Simulados`)**
+   - Gerador em lotes de questões inéditas ancoradas nos seus cards e nos PDFs do RAG (`Inéditas IA + RAG`, `Misto` ou `Banco do Anki`), com seleção de baralho, disciplinas, quantidade (`3`–`70`), foco em pontos fracos e estilos de banca (`Cesgranrio`, `Cebraspe` com nota líquida, `FGV`, `FCC`).
+   - Modo Prova com cronômetro, marcador de revisão, gabarito comentado com LaTeX, links para o PDF fonte e envio opcional de questões erradas ao Anki (banco SQLite isolado `simulados.db` sem afetar seu FSRS).
+   - **Dashboard de Simulados** com KPIs, evolução de notas, desempenho por banca/disciplina, pontos críticos e histórico completo.
+
 ---
 
 ## Pré-requisitos
@@ -80,4 +85,5 @@ Exemplo de `config.json` local:
 
 - `Ctrl+Shift+R`: abrir/ocultar o painel lateral **Cerebrum.IA Tutor**.
 - `Ctrl+Shift+E`: abrir a janela **Análise por Disciplina e Assunto**.
+- `Ctrl+Shift+M`: abrir a janela **Simulados com IA e Dashboard**.
 - `Enter` / `Shift+Enter` no compositor do Tutor: enviar pergunta / quebrar linha.

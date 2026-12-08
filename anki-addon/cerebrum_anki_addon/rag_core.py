@@ -725,7 +725,9 @@ class AntigravityAcpClient:
 
 
 _ACP_CLIENT = AntigravityAcpClient()
+_SIMULADO_ACP_CLIENT = AntigravityAcpClient()
 atexit.register(_ACP_CLIENT.close)
+atexit.register(_SIMULADO_ACP_CLIENT.close)
 
 
 def warmup_tutor_async(model_id: str = DEFAULT_AGY_MODEL) -> None:
@@ -746,6 +748,24 @@ def reset_tutor_session() -> None:
 
 def shutdown_tutor_client() -> None:
     _ACP_CLIENT.close()
+    _SIMULADO_ACP_CLIENT.close()
+
+
+def prompt_simulado_ai(
+    prompt_text: str,
+    model_id: str | None = None,
+    timeout: float = 120.0,
+    reset_before: bool = False,
+) -> str:
+    """Envia prompt para o cliente ACP dedicado de Simulados sem interferir no Tutor."""
+    selected = (model_id or DEFAULT_AGY_MODEL).strip() or DEFAULT_AGY_MODEL
+    if reset_before:
+        _SIMULADO_ACP_CLIENT.reset_session()
+    return _SIMULADO_ACP_CLIENT.prompt(
+        prompt_text,
+        model_id=selected,
+        timeout=timeout,
+    )
 
 
 def ask_rag_tutor(

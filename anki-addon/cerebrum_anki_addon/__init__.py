@@ -30,6 +30,23 @@ from .rag_core import (
     strip_html,
     warmup_tutor_async,
 )
+from .simulado_core import (
+    BANCAS_CONFIG,
+    DEFAULT_SIMULADOS_DB,
+    build_anki_card_fields_from_question,
+    collect_deck_catalog,
+    compute_simulado_dashboard,
+    create_simulado,
+    delete_simulado,
+    extract_card_seeds,
+    finish_simulado,
+    generate_simulado_questions,
+    get_simulado,
+    mark_question_sent_to_anki,
+    save_question_answer,
+    toggle_question_flag,
+)
+from .simulado_html import build_simulado_page
 from .theme_ui import (
     build_minimal_dock_qss,
     get_reviewer_enhancer_script,
@@ -565,6 +582,291 @@ class CerebrumAnalyticsDialog(QDialog):
 
 _DOCK: CerebrumRagDock | None = None
 _ANALYTICS_DLG: CerebrumAnalyticsDialog | None = None
+_SIMULADO_DLG: Any = None
+
+
+class CerebrumSimuladoDialog(QDialog):
+    """Janela de geracao de simulados com IA, aplicacao de prova e dashboard dedicado."""
+
+    def __init__(self, parent: Any) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Cerebrum.IA — Simulados com IA e Dashboard")
+        self.resize(1220, 800)
+        self._cancel_event: threading.Event | None = None
+        self._gen_seq = 0
+        self._banca_filter = "ALL"
+        self._disc_filter = "ALL"
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.web = AnkiWebView(parent=self, title="cerebrum_simulados")
+        self.web.set_bridge_command(self._on_bridge_cmd, self)
+        layout.addWidget(self.web)
+        self.reload_data()
+
+    def _eval_sim(self, fn_name: str, *args: Any) -> None:
+        args_js = ", ".join(json.dumps(a, ensure_ascii=False) for a in args)
+        self.web.eval(
+            f"if (window.CerebrumSimulados && window.CerebrumSimulados.{fn_name}) "
+            f"{{ window.CerebrumSimulados.{fn_name}({args_js}); }}"
+        )
+
+    def _build_init_payload(self) -> dict[str, Any]:
+        catalog = collect_deck_catalog(mw.col) if (mw and mw.col) else {"decks": [], "disciplines": []}
+        dash = compute_simulado_dashboard(DEFAULT_SIMULADOS_DB, self._banca_filter, self._disc_filter)
+        return {
+            "catalog": catalog,
+            "dashboard": dash,
+            "models": [list(x) for x in AGY_MODEL_CHOICES],
+            "default_model": rag_core.DEFAULT_AGY_MODEL,
+        }
+
+    def reload_data(self) -> None:
+        if not mw or not mw.col:
+            return
+        head_html, body_html = build_simulado_page(self._build_init_payload(), is_night_mode())
+        self.web.stdHtml(body_html, head=head_html, context=self)
+
+    def refresh_dashboard(self) -> None:
+        dash = compute_simulado_dashboard(DEFAULT_SIMULADOS_DB, self._banca_filter, self._disc_filter)
+        self._eval_sim("setDashboard", dash)
+        if mw and mw.col:
+            self._eval_sim("setCatalog", collect_deck_catalog(mw.col))
+
+    def apply_theme(self) -> None:
+        self._eval_sim("setTheme", is_night_mode())
+
+    def _on_bridge_cmd(self, cmd: str) -> Any:
+        if not isinstance(cmd, str) or not cmd.startswith("sim|"):
+            return None
+        try:
+            data = json.loads(cmd[4:])
+        except Exception:
+            return None
+
+        action = data.get("action")
+        if action == "ready":
+            return True
+        if action == "filter_dashboard":
+            self._banca_filter = str(data.get("banca") or "ALL")
+            self._disc_filter = str(data.get("disc") or "ALL")
+            self.refresh_dashboard()
+            return True
+        if action == "start_generate":
+            self._start_generate(data)
+            return True
+        if action == "cancel_generate":
+            if self._cancel_event is not None:
+                self._cancel_event.set()
+            return True
+        if action == "open_simulado":
+            sim = get_simulado(DEFAULT_SIMULADOS_DB, int(data.get("simuladoId") or 0))
+            if sim:
+                self._eval_sim("openSimulado", sim)
+            else:
+                tooltip("Simulado não encontrado.")
+            return True
+        if action == "delete_simulado":
+            delete_simulado(DEFAULT_SIMULADOS_DB, int(data.get("simuladoId") or 0))
+            self.refresh_dashboard()
+            return True
+        if action == "save_answer":
+            save_question_answer(
+                DEFAULT_SIMULADOS_DB,
+                int(data.get("questionId") or 0),
+                str(data.get("userAnswer") or ""),
+                data.get("timeSpentSec"),
+            )
+            return True
+        if action == "toggle_flag":
+            toggle_question_flag(
+                DEFAULT_SIMULADOS_DB,
+                int(data.get("questionId") or 0),
+                bool(data.get("flagged")),
+            )
+            return True
+        if action == "finish_simulado":
+            sim = finish_simulado(
+                DEFAULT_SIMULADOS_DB,
+                int(data.get("simuladoId") or 0),
+                int(data.get("elapsedSec") or 0),
+            )
+            if sim:
+                self._eval_sim("openSimulado", sim)
+                self.refresh_dashboard()
+            return True
+        if action == "open_pdf":
+            try:
+                open_pdf_at_page(data.get("path", ""), int(data.get("page", 1) or 1))
+            except Exception as exc:
+                tooltip(f"Erro ao abrir PDF: {exc}")
+            return True
+        if action == "save_question_anki":
+            self._save_question_to_anki(int(data.get("questionId") or 0))
+            return True
+        if action == "save_wrong_anki":
+            self._save_wrong_to_anki(int(data.get("simuladoId") or 0))
+            return True
+        return None
+
+    def _start_generate(self, data: dict[str, Any]) -> None:
+        if not mw or not mw.col:
+            return
+        if self._cancel_event is not None:
+            self._cancel_event.set()
+        cancel_ev = threading.Event()
+        self._cancel_event = cancel_ev
+        self._gen_seq += 1
+        seq = self._gen_seq
+
+        deck = str(data.get("deck") or "ALL")
+        disc_keys = [str(x) for x in (data.get("discKeys") or []) if str(x)]
+        banca = str(data.get("banca") or "Cesgranrio")
+        if banca not in BANCAS_CONFIG:
+            banca = "Cesgranrio"
+        mode = str(data.get("mode") or "ia")
+        focus = str(data.get("focus") or "geral")
+        total_q = max(3, min(70, int(data.get("totalQuestions") or 10)))
+        model_id = str(data.get("modelId") or rag_core.DEFAULT_AGY_MODEL)
+        time_lim_sec = max(0, int(data.get("timeLimitMin") or 0)) * 60
+        title = str(data.get("title") or "").strip() or (
+            f"Simulado {banca} ({total_q}q)"
+        )
+
+        seeds = extract_card_seeds(
+            mw.col,
+            deck_filter=deck,
+            disc_keys=disc_keys,
+            focus=focus,
+            max_seeds=160,
+        )
+        if not seeds:
+            self._eval_sim("onGenerationError", "Nenhum card encontrado nas disciplinas selecionadas.")
+            return
+
+        rag_db = rag_core.DB_PATH
+
+        def on_prog(done: int, tot: int, msg: str) -> None:
+            def _ui() -> None:
+                if seq == self._gen_seq:
+                    self._eval_sim("onProgress", done, tot, msg)
+            mw.taskman.run_on_main(_ui)
+
+        def worker() -> None:
+            try:
+                questions = generate_simulado_questions(
+                    seeds=seeds,
+                    banca=banca,
+                    total_questions=total_q,
+                    mode=mode,
+                    focus=focus,
+                    model_id=model_id,
+                    rag_db_path=rag_db,
+                    on_progress=on_prog,
+                    cancel_event=cancel_ev,
+                )
+                if cancel_ev.is_set():
+                    raise RuntimeError("Geração cancelada.")
+                q_style = str(BANCAS_CONFIG[banca]["style"])
+                sim_id = create_simulado(
+                    DEFAULT_SIMULADOS_DB,
+                    title=title,
+                    deck=deck,
+                    banca=banca,
+                    question_style=q_style,
+                    mode=mode,
+                    focus=focus,
+                    model_id=model_id,
+                    questions=questions,
+                    time_limit_sec=time_lim_sec,
+                )
+                sim = get_simulado(DEFAULT_SIMULADOS_DB, sim_id)
+
+                def _ok() -> None:
+                    if seq != self._gen_seq:
+                        return
+                    if sim:
+                        self._eval_sim("openSimulado", sim)
+                    self.refresh_dashboard()
+
+                mw.taskman.run_on_main(_ok)
+            except Exception as exc:
+                err_txt = str(exc)
+
+                def _err() -> None:
+                    if seq == self._gen_seq:
+                        self._eval_sim("onGenerationError", err_txt)
+
+                mw.taskman.run_on_main(_err)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _add_note_for_question(self, q: dict[str, Any]) -> bool:
+        if not mw or not mw.col or q.get("sent_to_anki"):
+            return False
+        model = (
+            mw.col.models.by_name("Básico")
+            or mw.col.models.by_name("Basic")
+            or mw.col.models.current()
+        )
+        if not model:
+            return False
+        note = mw.col.new_note(model)
+        f_idx = CerebrumRagDock._find_frente_index(note)
+        b_idx = CerebrumRagDock._find_verso_index(note)
+        front_h, back_h, tags = build_anki_card_fields_from_question(q)
+        if f_idx < len(note.fields):
+            note.fields[f_idx] = front_h
+        if b_idx < len(note.fields):
+            note.fields[b_idx] = back_h
+        note.tags = tags
+        did = mw.col.decks.id(q["discipline_key"]) if q.get("discipline_key") else mw.col.decks.current()["id"]
+        mw.col.add_note(note, did)
+        mark_question_sent_to_anki(DEFAULT_SIMULADOS_DB, int(q["id"]))
+        return True
+
+    def _save_question_to_anki(self, question_id: int) -> None:
+        from .simulado_core import init_simulado_db
+        conn = init_simulado_db(DEFAULT_SIMULADOS_DB)
+        try:
+            row = conn.execute("SELECT * FROM simulado_questions WHERE id = ?", (question_id,)).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            tooltip("Questão não encontrada.")
+            return
+        q = dict(row)
+        q["options"] = json.loads(q.pop("options_json") or "{}")
+        if self._add_note_for_question(q):
+            self._eval_sim("onQuestionSavedAnki", question_id)
+            tooltip("Questão adicionada ao Anki!")
+        else:
+            tooltip("Questão já salva anteriormente ou modelo indisponível.")
+
+    def _save_wrong_to_anki(self, simulado_id: int) -> None:
+        sim = get_simulado(DEFAULT_SIMULADOS_DB, simulado_id)
+        if not sim:
+            return
+        added = 0
+        for q in sim.get("questions", []):
+            if q.get("is_correct") == 0 and not q.get("sent_to_anki"):
+                if self._add_note_for_question(q):
+                    added += 1
+        self._eval_sim("onWrongSavedAnki", added)
+        tooltip(f"{added} questão(ões) errada(s) enviada(s) para o Anki!" if added else "Nenhuma errada pendente para enviar.")
+
+
+def _open_simulados() -> None:
+    global _SIMULADO_DLG
+    if not _ANKI_AVAILABLE or not mw:
+        return
+    if _SIMULADO_DLG is None:
+        _SIMULADO_DLG = CerebrumSimuladoDialog(mw)
+    else:
+        _SIMULADO_DLG.refresh_dashboard()
+    _SIMULADO_DLG.show()
+    _SIMULADO_DLG.raise_()
+    _SIMULADO_DLG.activateWindow()
 
 
 def _open_analytics() -> None:
@@ -615,6 +917,15 @@ def _toggle_dock() -> None:
 
 def _on_top_toolbar_links(links: list[str], toolbar: Any) -> None:
     try:
+        links.append(
+            toolbar.create_link(
+                "cerebrum_simulados",
+                "Simulados",
+                _open_simulados,
+                tip="Gerar Simulados com IA e Dashboard (Ctrl+Shift+M)",
+                id="cerebrum_simulados",
+            )
+        )
         links.append(
             toolbar.create_link(
                 "cerebrum_analytics",
@@ -673,6 +984,8 @@ def _on_theme_did_change() -> None:
         _DOCK.apply_theme()
     if _ANALYTICS_DLG is not None and _ANALYTICS_DLG.isVisible():
         _ANALYTICS_DLG.apply_theme()
+    if _SIMULADO_DLG is not None and _SIMULADO_DLG.isVisible():
+        _SIMULADO_DLG.apply_theme()
 
 
 def on_card_will_show(text: str, card: Any, kind: str) -> str:
@@ -770,6 +1083,11 @@ def _on_main_window_init() -> None:
     except Exception:
         pass
     _ensure_dock(show=False)
+    act_simulados = QAction("Simulados com IA e Dashboard", mw)
+    act_simulados.setShortcut(QKeySequence("Ctrl+Shift+M"))
+    act_simulados.triggered.connect(_open_simulados)
+    mw.form.menuTools.addAction(act_simulados)
+
     act_analytics = QAction("Análise por Disciplina e Assunto", mw)
     act_analytics.setShortcut(QKeySequence("Ctrl+Shift+E"))
     act_analytics.triggered.connect(_open_analytics)
