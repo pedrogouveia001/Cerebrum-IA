@@ -21,10 +21,11 @@ Integração nativa do **Cerebrum.IA** para **Anki Desktop (Qt6 / WebView)** con
    - Estilização suave para barra superior (`TopToolbar`), lista de baralhos (`DeckBrowser`), visão geral (`Overview`) e barras inferiores.
    - Cartão centralizado e legível no revisor (`Reviewer`), cabeçalho discreto com disciplina/assunto (`topico::`) e formatação automática ao vivo de blocos de alternativas `A`–`E` (sem alterar as notas no banco do Anki).
 
-4. **Análise por Disciplina, Assunto e Evolução Temporal (`Ctrl+Shift+E` / botão `Análise`)**
-   - KPIs (taxa de acerto, variação de 7 dias, revisões, cobertura, cards maduros, tempo médio).
-   - Gráficos SVG interativos de **Evolução da Taxa de Acerto** e **Volume Acertos × Erros** com filtros de período (`7d`, `30d`, `90d`, `Tudo`), granularidade (`Diário` / `Semanal`) e filtro clicável por disciplina.
-   - Ranking de **Pontos de Atenção** e tabela pesquisável/ordenável por assunto (`topico::`).
+4. **Análise por Disciplina, Assunto, Baralho e Dia (`Ctrl+Shift+E` / botão `Análise`)**
+   - KPIs dinâmicos recalculados automaticamente conforme o período (`Hoje`, `7d`, `30d`, `90d`, `Tudo`), baralho raiz e disciplina selecionados (taxa de acerto, variação comparativa em `pp`, revisões, cobertura estrutural, cards maduros e tempo médio/total).
+   - Gráficos SVG interativos de **Evolução da Taxa de Acerto** e **Volume Acertos × Erros** com granularidade `Diário` / `Semanal`.
+   - **Análise Diária (Raio-X do Dia)** com navegação de datas (`◀`, seletor de data, `▶`, `Hoje`), clique direto em pontos/barras dos gráficos temporais, distribuição por hora (`00h–23h`) e tabelas do dia.
+   - Ranking dinâmico de **Pontos de Atenção** e tabela pesquisável por assunto (`topico::`).
 
 ---
 

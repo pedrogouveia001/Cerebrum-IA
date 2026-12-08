@@ -164,16 +164,21 @@ def prettify_topic_slug(slug: str) -> str:
     return " ".join(out) if out else "Sem assunto"
 
 
-def extract_discipline_from_deck(deck_name: str) -> tuple[str, str]:
-    """Retorna (disc_key, disc_label) preservando a ordenacao 01..12 para Banco do Brasil."""
+def extract_deck_and_discipline(deck_name: str) -> tuple[str, str, str]:
+    """Retorna (root_deck, disc_key, disc_label), separando todos os sub-baralhos por baralho raiz."""
     name = (deck_name or "").strip() or "Geral"
-    if name.startswith("Banco do Brasil::"):
-        sub = name.split("::", 1)[1].strip()
-        return (sub, sub)
-    if name == "Banco do Brasil":
-        return ("Banco do Brasil", "Banco do Brasil")
-    root = name.split("::", 1)[0].strip()
-    return (root, root)
+    if "::" in name:
+        root_deck, sub = name.split("::", 1)
+        root_clean = root_deck.strip() or "Geral"
+        sub_clean = sub.strip() or root_clean
+        return (root_clean, name, sub_clean)
+    return (name, name, name)
+
+
+def extract_discipline_from_deck(deck_name: str) -> tuple[str, str]:
+    """Wrapper compativel retornando (disc_key, disc_label)."""
+    _root, disc_key, disc_label = extract_deck_and_discipline(deck_name)
+    return (disc_key, disc_label)
 
 
 def extract_topic_from_tags(tags_raw: str) -> tuple[str, str]:
@@ -225,12 +230,13 @@ def compute_analytics_from_rows(
     days_rollover_hour: int = 4,
     ref_today: date | None = None,
 ) -> dict[str, Any]:
-    """Calcula estatisticas completas por disciplina, assunto e evolucao temporal a partir das linhas do SQLite."""
+    """Calcula estatisticas por baralho, disciplina, assunto e raio-x diario."""
     today = ref_today or datetime.fromtimestamp(time.time() - days_rollover_hour * 3600).date()
 
-    card_meta: dict[int, tuple[str, str, str, str]] = {}
+    card_meta: dict[int, tuple[str, str, str, str, str]] = {}
+    deck_stats: dict[str, dict[str, Any]] = {}
     disc_stats: dict[str, dict[str, Any]] = {}
-    topic_stats: dict[tuple[str, str], dict[str, Any]] = {}
+    topic_stats: dict[tuple[str, str, str], dict[str, Any]] = {}
 
     studied_cards = 0
     mature_cards = 0
@@ -239,9 +245,9 @@ def compute_analytics_from_rows(
         cid = int(cid_raw)
         did = int(did_raw)
         deck_name = decks_by_id.get(did, "Geral")
-        disc_key, disc_label = extract_discipline_from_deck(deck_name)
+        root_deck, disc_key, disc_label = extract_deck_and_discipline(deck_name)
         topic_slug, topic_label = extract_topic_from_tags(tags_raw or "")
-        card_meta[cid] = (disc_key, disc_label, topic_slug, topic_label)
+        card_meta[cid] = (root_deck, disc_key, disc_label, topic_slug, topic_label)
 
         is_studied = int(reps or 0) > 0
         is_mature = int(ivl or 0) >= 21
@@ -250,11 +256,33 @@ def compute_analytics_from_rows(
         if is_mature:
             mature_cards += 1
 
+        rk_entry = deck_stats.setdefault(
+            root_deck,
+            {
+                "key": root_deck,
+                "label": root_deck,
+                "total_cards": 0,
+                "studied_cards": 0,
+                "mature_cards": 0,
+                "reviews": 0,
+                "correct": 0,
+                "time_ms": 0,
+                "time_cnt": 0,
+                "_revs": [],
+            },
+        )
+        rk_entry["total_cards"] += 1
+        if is_studied:
+            rk_entry["studied_cards"] += 1
+        if is_mature:
+            rk_entry["mature_cards"] += 1
+
         d_entry = disc_stats.setdefault(
             disc_key,
             {
                 "key": disc_key,
                 "label": disc_label,
+                "deck": root_deck,
                 "total_cards": 0,
                 "studied_cards": 0,
                 "mature_cards": 0,
@@ -271,12 +299,13 @@ def compute_analytics_from_rows(
         if is_mature:
             d_entry["mature_cards"] += 1
 
-        t_key = (disc_key, topic_slug)
+        t_key = (root_deck, disc_key, topic_slug)
         t_entry = topic_stats.setdefault(
             t_key,
             {
                 "slug": topic_slug,
                 "label": topic_label,
+                "deck": root_deck,
                 "discipline": disc_label,
                 "discipline_key": disc_key,
                 "total_cards": 0,
@@ -291,6 +320,8 @@ def compute_analytics_from_rows(
             t_entry["studied_cards"] += 1
 
     daily_map: dict[date, dict[str, Any]] = {}
+    day_items_map: dict[date, dict[tuple[str, str, str, str, str], list[int]]] = defaultdict(dict)
+    day_hours_map: dict[date, dict[tuple[int, str, str], list[int]]] = defaultdict(dict)
     all_revs: list[tuple[date, int]] = []
     total_time_ms = 0
     total_time_cnt = 0
@@ -300,46 +331,88 @@ def compute_analytics_from_rows(
         meta = card_meta.get(cid)
         if meta is None:
             continue
-        disc_key, _disc_label, topic_slug, _topic_label = meta
+        root_deck, disc_key, disc_label, topic_slug, topic_label = meta
         ease = int(ease_raw)
         is_ok = 1 if ease >= 2 else 0
-        rev_day = datetime.fromtimestamp((int(rid_raw) / 1000.0) - days_rollover_hour * 3600).date()
+        ts_sec = int(rid_raw) / 1000.0
+        rev_dt_local = datetime.fromtimestamp(ts_sec)
+        rev_day = datetime.fromtimestamp(ts_sec - days_rollover_hour * 3600).date()
+        rev_hour = rev_dt_local.hour
 
         all_revs.append((rev_day, ease))
         t_ms = int(time_raw or 0)
-        if 0 < t_ms <= 600_000:
-            total_time_ms += t_ms
+        valid_ms = t_ms if 0 < t_ms <= 600_000 else 0
+        if valid_ms:
+            total_time_ms += valid_ms
             total_time_cnt += 1
+
+        rk_entry = deck_stats[root_deck]
+        rk_entry["reviews"] += 1
+        rk_entry["correct"] += is_ok
+        rk_entry["_revs"].append((rev_day, ease))
+        if valid_ms:
+            rk_entry["time_ms"] += valid_ms
+            rk_entry["time_cnt"] += 1
 
         d_entry = disc_stats[disc_key]
         d_entry["reviews"] += 1
         d_entry["correct"] += is_ok
         d_entry["_revs"].append((rev_day, ease))
-        if 0 < t_ms <= 600_000:
-            d_entry["time_ms"] += t_ms
+        if valid_ms:
+            d_entry["time_ms"] += valid_ms
             d_entry["time_cnt"] += 1
 
-        t_entry = topic_stats[(disc_key, topic_slug)]
+        t_entry = topic_stats[(root_deck, disc_key, topic_slug)]
         t_entry["reviews"] += 1
         t_entry["correct"] += is_ok
         t_entry["_revs"].append((rev_day, ease))
 
         day_bucket = daily_map.get(rev_day)
         if day_bucket is None:
-            day_bucket = {"total": 0, "correct": 0, "by_disc": defaultdict(lambda: [0, 0])}
+            day_bucket = {
+                "total": 0,
+                "correct": 0,
+                "time_ms": 0,
+                "by_deck": defaultdict(lambda: [0, 0, 0]),
+                "by_disc": defaultdict(lambda: [0, 0, 0]),
+            }
             daily_map[rev_day] = day_bucket
         day_bucket["total"] += 1
         day_bucket["correct"] += is_ok
+        day_bucket["time_ms"] += valid_ms
+
+        bdk = day_bucket["by_deck"][root_deck]
+        bdk[0] += 1
+        bdk[1] += is_ok
+        bdk[2] += valid_ms
+
         bd = day_bucket["by_disc"][disc_key]
         bd[0] += 1
         bd[1] += is_ok
+        bd[2] += valid_ms
+
+        item_key = (root_deck, disc_key, disc_label, topic_slug, topic_label)
+        di = day_items_map[rev_day].get(item_key)
+        if di is None:
+            di = [0, 0, 0]
+            day_items_map[rev_day][item_key] = di
+        di[0] += 1
+        di[1] += is_ok
+        di[2] += valid_ms
+
+        hr_key = (rev_hour, root_deck, disc_key)
+        dh = day_hours_map[rev_day].get(hr_key)
+        if dh is None:
+            dh = [0, 0]
+            day_hours_map[rev_day][hr_key] = dh
+        dh[0] += 1
+        dh[1] += is_ok
 
     total_cards = len(card_rows)
     total_reviews = len(all_revs)
     total_correct = sum(1 for _, e in all_revs if e >= 2)
     overall_acc = round(100.0 * total_correct / total_reviews, 1) if total_reviews else None
 
-    # Delta 7d (ultimos 7 dias vs 7 dias anteriores)
     d7_start = today - timedelta(days=6)
     d14_start = today - timedelta(days=13)
     rec7 = [e for d, e in all_revs if d >= d7_start]
@@ -350,13 +423,33 @@ def compute_analytics_from_rows(
         ap7 = 100.0 * sum(1 for e in prev7 if e >= 2) / len(prev7)
         delta_7d = round(a7 - ap7, 1)
 
-    # Streak de dias consecutivos encerrando hoje ou ontem
     active_days = set(daily_map.keys())
     streak_days = 0
     cursor = today if today in active_days else (today - timedelta(days=1))
     while cursor in active_days:
         streak_days += 1
         cursor -= timedelta(days=1)
+
+    decks_out: list[dict[str, Any]] = []
+    for dk in deck_stats.values():
+        revs_list = dk.pop("_revs")
+        r_cnt = dk["reviews"]
+        t_cnt = dk.pop("time_cnt")
+        t_ms = dk.pop("time_ms")
+        dk["accuracy"] = round(100.0 * dk["correct"] / r_cnt, 1) if r_cnt else None
+        dk_rec7 = [e for d, e in revs_list if d >= d7_start]
+        dk_prev7 = [e for d, e in revs_list if d14_start <= d < d7_start]
+        if dk_rec7 and dk_prev7:
+            dk["delta_7d"] = round(
+                (100.0 * sum(1 for e in dk_rec7 if e >= 2) / len(dk_rec7))
+                - (100.0 * sum(1 for e in dk_prev7 if e >= 2) / len(dk_prev7)),
+                1,
+            )
+        else:
+            dk["delta_7d"] = _compute_delta(revs_list, today)
+        dk["avg_time_sec"] = round((t_ms / t_cnt) / 1000.0, 1) if t_cnt else None
+        decks_out.append(dk)
+    decks_out.sort(key=lambda x: (-x["reviews"], -x["total_cards"], x["label"].lower()))
 
     disciplines_out: list[dict[str, Any]] = []
     for d in disc_stats.values():
@@ -377,12 +470,20 @@ def compute_analytics_from_rows(
         t["accuracy"] = round(100.0 * t["correct"] / r_cnt, 1) if r_cnt else None
         t["delta_recent"] = _compute_delta(revs_list, today)
         topics_out.append(t)
-    topics_out.sort(key=lambda x: (x["accuracy"] is None, x["accuracy"] if x["accuracy"] is not None else 999.0, -x["reviews"], x["label"]))
+    topics_out.sort(
+        key=lambda x: (
+            x["accuracy"] is None,
+            x["accuracy"] if x["accuracy"] is not None else 999.0,
+            -x["reviews"],
+            x["label"],
+        )
+    )
 
     weak_topics = [t for t in topics_out if t["reviews"] >= 3 and t["accuracy"] is not None][:8]
 
+    sorted_dates = sorted(daily_map.keys())
     daily_out: list[dict[str, Any]] = []
-    for d_date in sorted(daily_map.keys()):
+    for d_date in sorted_dates:
         b = daily_map[d_date]
         tot = b["total"]
         cor = b["correct"]
@@ -393,9 +494,31 @@ def compute_analytics_from_rows(
                 "correct": cor,
                 "wrong": tot - cor,
                 "acc": round(100.0 * cor / tot, 1) if tot else 0.0,
-                "by_disc": {k: [v[0], v[1]] for k, v in b["by_disc"].items()},
+                "time_sec": round(b["time_ms"] / 1000.0, 1),
+                "by_deck": {k: [v[0], v[1], round(v[2] / 1000.0, 1)] for k, v in b["by_deck"].items()},
+                "by_disc": {k: [v[0], v[1], round(v[2] / 1000.0, 1)] for k, v in b["by_disc"].items()},
             }
         )
+
+    detail_dates = sorted_dates[-180:]
+    if today in daily_map and today not in detail_dates:
+        detail_dates.append(today)
+    daily_details: dict[str, dict[str, Any]] = {}
+    for d_date in detail_dates:
+        items_list = [
+            [r_dk, d_k, d_lbl, t_slug, t_lbl, vals[0], vals[1], round(vals[2] / 1000.0, 1)]
+            for (r_dk, d_k, d_lbl, t_slug, t_lbl), vals in day_items_map[d_date].items()
+        ]
+        items_list.sort(key=lambda x: (-x[5], x[2], x[4]))
+        hours_list = [
+            [hr, r_dk, d_k, vals[0], vals[1]]
+            for (hr, r_dk, d_k), vals in day_hours_map[d_date].items()
+        ]
+        hours_list.sort(key=lambda x: (x[0], x[1], x[2]))
+        daily_details[d_date.isoformat()] = {
+            "items": items_list,
+            "hours": hours_list,
+        }
 
     summary = {
         "total_reviews": total_reviews,
@@ -412,10 +535,12 @@ def compute_analytics_from_rows(
 
     return {
         "summary": summary,
+        "decks": decks_out,
         "disciplines": disciplines_out,
         "topics": topics_out,
         "weak_topics": weak_topics,
         "daily": daily_out,
+        "daily_details": daily_details,
     }
 
 
