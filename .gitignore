@@ -10,7 +10,11 @@ venv/
 
 # Dados locais e conteudo de cursinhos (nunca publicar)
 *.db
+*.db-shm
+*.db-wal
+*.pdf
 *.apkg
+config.local.json
 review/
 cerebrum_app.log
 # scripts pontuais ligados ao meu acervo pessoal

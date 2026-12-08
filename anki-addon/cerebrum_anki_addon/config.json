@@ -1,0 +1,6 @@
+{
+    "db_path": "",
+    "allowed_pdf_roots": [],
+    "agy_executable": "",
+    "default_model": "gemini-4-hydrogen-low"
+}
