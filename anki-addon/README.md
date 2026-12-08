@@ -11,7 +11,8 @@ Integração nativa do **Cerebrum.IA** para **Anki Desktop (Qt6 / WebView)** con
 1. **Tutor IA conectado ao RAG (`Ctrl+Shift+R` / botão `Tutor IA` no topo)**
    - Painel lateral em `AnkiWebView` com o Design System do **Cerebrum.IA** (claro/escuro automático acompanhando o tema do Anki).
    - Busca lexical BM25 em `spaced_repetition.db` (`rag_chunks_fts`), priorizando a disciplina do sub-baralho em estudo (`DECK_DISCIPLINA_MAP`) e ignorando ruído de instrução.
-   - Respostas com streaming em tempo real via Antigravity CLI (`agy acp`), cards clicáveis para abrir o PDF na página exata no navegador e salvamento direto no campo **Verso** (`💾 Salvar no Verso`).
+   - Respostas com streaming em tempo real via Antigravity CLI (`agy acp`), renderização nativa de fórmulas LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`), cards clicáveis para abrir o PDF na página exata no navegador e salvamento direto no campo **Verso** (com conversão automática para MathJax do Anki).
+   - **Correção assistida de cards (`Corrigir`):** o Tutor analisa a Frente/Verso em HTML, gera uma prévia estruturada da correção (preservando imagens `<img>`, gabarito e notas salvas) com botões **Aplicar no Card** e **Desfazer**.
    - Seletor de modelos e alternância **Tutor IA | Só PDFs**.
 
 2. **Botões rápidos no rodapé do Revisor**

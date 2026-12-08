@@ -143,7 +143,10 @@ DECK_DISCIPLINA_MAP: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("12 comportamentos digitais", ("Comportamentos Digitais", "Vendas e Negociação")),
 )
 
-_INJECTED_BLOCK_RE = re.compile(r'<div class="cerebrum-(?:pdf-ref|tutor-note)".*?</div>', re.S)
+_INJECTED_START_RE = re.compile(r'<div\b[^>]*class="[^"]*\bcerebrum-(?:pdf-ref|tutor-note)\b[^"]*"[^>]*>', re.I)
+_DIV_TOKEN_RE = re.compile(r"<(/?)div\b[^>]*>", re.I)
+_PATCH_BLOCK_RE = re.compile(r"```anki_card_patch\s*([\s\S]*?)```", re.I)
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
 
 
 def infer_disciplinas_from_deck(deck_name: str) -> tuple[str, ...]:
@@ -154,8 +157,122 @@ def infer_disciplinas_from_deck(deck_name: str) -> tuple[str, ...]:
     return ()
 
 
+def extract_injected_blocks(raw: str) -> tuple[str, list[str]]:
+    """Separa blocos .cerebrum-tutor-note / .cerebrum-pdf-ref preservando HTML aninhado."""
+    text = raw or ""
+    blocks: list[str] = []
+    out: list[str] = []
+    pos = 0
+    while True:
+        m = _INJECTED_START_RE.search(text, pos)
+        if not m:
+            out.append(text[pos:])
+            break
+        out.append(text[pos : m.start()])
+        depth = 0
+        end_pos = len(text)
+        for tok in _DIV_TOKEN_RE.finditer(text, m.start()):
+            if tok.group(1):
+                depth -= 1
+                if depth == 0:
+                    end_pos = tok.end()
+                    break
+            else:
+                depth += 1
+        blocks.append(text[m.start() : end_pos])
+        pos = end_pos
+    return "".join(out), blocks
+
+
 def strip_injected_blocks(raw: str) -> str:
-    return _INJECTED_BLOCK_RE.sub(" ", raw or "")
+    cleaned, _ = extract_injected_blocks(raw)
+    return cleaned
+
+
+def extract_images_to_placeholders(html_text: str) -> tuple[str, dict[str, str]]:
+    """Substitui <img> por [[IMG_N]] para edicao segura pela IA sem corromper midia."""
+    img_map: dict[str, str] = {}
+    counter = [0]
+
+    def _repl(m: re.Match[str]) -> str:
+        counter[0] += 1
+        key = f"[[IMG_{counter[0]}]]"
+        img_map[key] = m.group(0)
+        return key
+
+    replaced = _IMG_TAG_RE.sub(_repl, html_text or "")
+    return replaced, img_map
+
+
+def restore_image_placeholders(html_text: str, img_map: dict[str, str]) -> tuple[str, int]:
+    """Restaura [[IMG_N]] pelos <img> originais; anexa no final qualquer imagem omitida."""
+    out = html_text or ""
+    restored = 0
+    missing: list[str] = []
+    for key, tag in img_map.items():
+        if key in out:
+            out = out.replace(key, tag)
+            restored += 1
+        else:
+            missing.append(tag)
+            restored += 1
+    if missing:
+        out = out.rstrip() + '<div style="margin-top:10px;">' + "".join(missing) + "</div>"
+    return out, restored
+
+
+def sanitize_card_html(html_text: str) -> str:
+    """Remove scripts/eventos perigosos e normaliza $$...$$ / $...$ para MathJax \\[...\\] / \\(...\\)."""
+    cleaned = html_text or ""
+    cleaned = re.sub(
+        r"<\s*(script|style|iframe|object|embed|form)\b[^>]*>[\s\S]*?<\s*/\s*\1\s*>",
+        "",
+        cleaned,
+        flags=re.I,
+    )
+    cleaned = re.sub(r"<\s*(?:script|style|iframe|object|embed|form)\b[^>]*/?>", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", "", cleaned, flags=re.I)
+    cleaned = re.sub(r"""(?:href|src)\s*=\s*(["'])\s*javascript:[^"']*\1""", 'href="#"', cleaned, flags=re.I)
+    cleaned = re.sub(r"\$\$([\s\S]+?)\$\$", lambda m: f"\\[{m.group(1).strip()}\\]", cleaned)
+
+    def _inline_mj(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        has_math = any(c in inner for c in ("\\", "^", "_", "=", "{", "}", "+", "<", ">", "/"))
+        if not has_math and (re.match(r"^\d", inner) or len(inner.split()) >= 4):
+            return m.group(0)
+        return f"\\({inner}\\)"
+
+    cleaned = re.sub(r"(?<![A-Za-z0-9\\$R])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)", _inline_mj, cleaned)
+    return cleaned.strip()
+
+
+def parse_card_patch(answer_text: str) -> tuple[str, dict[str, Any] | None]:
+    """Extrai bloco ```anki_card_patch ... ``` (JSON) e remove-o do texto visivel."""
+    raw = answer_text or ""
+    m = _PATCH_BLOCK_RE.search(raw)
+    if not m:
+        return raw.strip(), None
+    visible = (raw[: m.start()] + raw[m.end() :]).strip()
+    payload_str = m.group(1).strip()
+    try:
+        parsed = json.loads(payload_str)
+    except Exception:
+        return visible or raw.strip(), None
+    if not isinstance(parsed, dict):
+        return visible or raw.strip(), None
+    front_h = parsed.get("front_html")
+    back_h = parsed.get("back_html")
+    if front_h is not None and not isinstance(front_h, str):
+        front_h = None
+    if back_h is not None and not isinstance(back_h, str):
+        back_h = None
+    if not (front_h and front_h.strip()) and not (back_h and back_h.strip()):
+        return visible or raw.strip(), None
+    return visible, {
+        "summary": str(parsed.get("summary") or "Ajustar formatação da questão e resposta."),
+        "front_html": front_h.strip() if front_h and front_h.strip() else None,
+        "back_html": back_h.strip() if back_h and back_h.strip() else None,
+    }
 
 
 def strip_html(raw: str) -> str:
@@ -642,11 +759,15 @@ def ask_rag_tutor(
     model_id: str = "",
     on_chunk: Callable[[str], None] | None = None,
     rag_query: str = "",
+    fix_mode: bool = False,
 ) -> dict[str, Any]:
-    """Recupera trechos no RAG FTS5 e consulta Antigravity ACP para explicar/responder com citacao de PDF e pagina."""
+    """Recupera trechos no RAG FTS5 e consulta Antigravity ACP com suporte opcional a correcao do card."""
     q_clean = (user_question or "").strip()
     front_clean = strip_html(card_front)
-    back_clean = strip_html(strip_injected_blocks(card_back))
+    back_raw_no_inj = strip_injected_blocks(card_back)
+    back_clean = strip_html(back_raw_no_inj)
+    front_html_ph, front_imgs = extract_images_to_placeholders(card_front or "")
+    back_html_ph, back_imgs = extract_images_to_placeholders(back_raw_no_inj)
     selected_model = (model_id or DEFAULT_AGY_MODEL).strip() or DEFAULT_AGY_MODEL
 
     if rag_query.strip():
@@ -676,13 +797,34 @@ def ask_rag_tutor(
         )
 
     card_section = ""
-    if front_clean or back_clean:
+    if front_clean or back_clean or front_imgs or back_imgs:
         card_section = (
             "\n=== QUESTÃO / CARD EM ESTUDO ===\n"
             f"Baralho: {deck_name}\n"
-            f"Frente: {front_clean[:1600]}\n"
-            f"Verso/Gabarito: {back_clean[:900]}\n"
+            f"Frente (texto): {front_clean[:1600]}\n"
+            f"Verso/Gabarito (texto): {back_clean[:900]}\n"
+            f"Frente (HTML editável): {front_html_ph[:2600]}\n"
+            f"Verso (HTML editável sem blocos extras): {back_html_ph[:2000]}\n"
         )
+
+    patch_rules = (
+        "- PROTOCOLO DE EDIÇÃO DO CARD (bloco opcional):\n"
+        "  * SOMENTE emita um bloco ```anki_card_patch ... ``` quando o aluno pedir explicitamente para ajustar/formatar/corrigir o card/questão/resposta OU quando o modo de correção estiver ativo.\n"
+        "  * Formato exato em JSON válido no final da resposta:\n"
+        "    ```anki_card_patch\n"
+        "    {\"summary\":\"Resumo curto do ajuste\",\"front_html\":\"...ou null...\",\"back_html\":\"...ou null...\"}\n"
+        "    ```\n"
+        "  * Use HTML limpo compatível com Anki. Para fórmulas, use MathJax nativo do Anki: \\\\(...\\\\) para inline e \\\\[...\\\\] para bloco (NUNCA use $ ou $$).\n"
+        "  * Para alternativas A-E na frente, estruture cada alternativa como <div><div>A</div><div>texto da alternativa</div></div> em linhas separadas.\n"
+        "  * PRESERVE integralmente todos os marcadores [[IMG_1]], [[IMG_2]] etc. se existirem no HTML original.\n"
+        "  * NÃO altere o gabarito nem reescreva o conteúdo factual sem solicitação explícita.\n"
+    )
+
+    mode_hint = (
+        "\nMODO DE CORREÇÃO ATIVO: analise a Frente e o Verso HTML atuais, corrija quebras ruins, alternativas coladas, tags HTML sujas ou fórmulas sem MathJax (\\(...\\)/\\[...\\]), explique brevemente o que será melhorado e OBRIGATORIAMENTE emita o bloco ```anki_card_patch```.\n"
+        if fix_mode
+        else ""
+    )
 
     prompt_text = (
         "Você é o Tutor Antigravity do Cerebrum para concursos (bancários e TI).\n"
@@ -690,8 +832,11 @@ def ask_rag_tutor(
         "- NÃO execute comandos, NÃO leia arquivos do disco e NÃO use nenhuma ferramenta.\n"
         "- Responda apenas com base no conhecimento consolidado e nos trechos do material fornecidos abaixo.\n"
         "- Responda em PT-BR de forma clara, objetiva e didática.\n"
+        "- Para fórmulas matemáticas na sua explicação em Markdown, use $...$ (inline) ou $$...$$ (bloco) ou \\(...\\)/\\[...\\], e para valores monetários escreva normalmente (ex.: R$ 100,00).\n"
         "- Se houver alternativas, explique por que a resposta correta está certa e o erro das principais distratoras.\n"
-        "- Ao final, cite exatamente o nome do PDF e a página recomendada para revisão.\n"
+        "- Ao final (se aplicável), cite exatamente o nome do PDF e a página recomendada para revisão.\n"
+        f"{patch_rules}"
+        f"{mode_hint}"
         f"{card_section}\n"
         "=== TRECHOS RECUPERADOS DO RAG ===\n"
         + ("\n\n".join(context_blocks) if context_blocks else "Nenhum trecho específico encontrado no índice FTS5.")
@@ -712,13 +857,38 @@ def ask_rag_tutor(
                 "sources": hits,
                 "model": selected_model,
                 "error": "Antigravity retornou resposta vazia.",
+                "card_patch": None,
             }
+
+        visible_answer, raw_patch = parse_card_patch(answer)
+        final_patch: dict[str, Any] | None = None
+        if raw_patch is not None:
+            restored_total = 0
+            f_html = raw_patch.get("front_html")
+            b_html = raw_patch.get("back_html")
+            if f_html is not None:
+                f_html = sanitize_card_html(f_html)
+                f_html, n_f = restore_image_placeholders(f_html, front_imgs)
+                restored_total += n_f
+            if b_html is not None:
+                b_html = sanitize_card_html(b_html)
+                b_html, n_b = restore_image_placeholders(b_html, back_imgs)
+                restored_total += n_b
+            if f_html or b_html:
+                final_patch = {
+                    "summary": raw_patch["summary"],
+                    "front_html": f_html,
+                    "back_html": b_html,
+                    "restored_images": restored_total,
+                }
+
         return {
             "ok": True,
-            "answer": answer,
+            "answer": visible_answer or answer,
             "sources": hits,
             "model": selected_model,
             "error": "",
+            "card_patch": final_patch,
         }
     except Exception as exc:
         return {
@@ -727,4 +897,5 @@ def ask_rag_tutor(
             "sources": hits,
             "model": selected_model,
             "error": str(exc),
+            "card_patch": None,
         }

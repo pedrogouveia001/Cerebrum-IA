@@ -612,6 +612,192 @@ html, body {
     white-space: nowrap;
 }
 
+.msg-body hr {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: 10px 0;
+}
+.msg-body pre {
+    margin: 6px 0 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-base);
+    border: 1px solid var(--border-color);
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.msg-body pre code {
+    background: transparent;
+    padding: 0;
+}
+
+/* Math / LaTeX inline + block */
+.math-block {
+    margin: 8px 0;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--bg-card-row);
+    border: 1px solid var(--border-color);
+    text-align: center;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-x: auto;
+}
+.math-inline {
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+    font-size: 1.04em;
+    padding: 0 2px;
+}
+.m-frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 2px;
+    font-size: 0.88em;
+    line-height: 1.15;
+}
+.m-num {
+    border-bottom: 1px solid currentColor;
+    padding: 0 3px 1px;
+}
+.m-den {
+    padding: 1px 3px 0;
+}
+.m-sqrt {
+    display: inline-flex;
+    align-items: baseline;
+}
+.m-sqrt-body {
+    border-top: 1px solid currentColor;
+    padding: 0 3px;
+    margin-left: 1px;
+}
+.m-sup, .m-sub {
+    font-size: 0.74em;
+    line-height: 0;
+}
+
+/* Card fix patch proposal */
+.patch-card {
+    border: 1px solid rgba(139, 92, 246, 0.35);
+    background: var(--bg-card-row);
+    border-radius: 11px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.patch-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.patch-badge {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+.patch-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.patch-summary {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+.patch-section {
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    border-radius: 8px;
+    padding: 7px 9px;
+}
+.patch-sec-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.patch-preview {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-main);
+    max-height: 130px;
+    overflow-y: auto;
+    word-break: break-word;
+}
+.patch-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.patch-btn-apply {
+    border: 1px solid var(--color-primary);
+    background: var(--color-primary);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 120ms ease, opacity 120ms ease;
+}
+.patch-btn-apply:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+}
+.patch-btn-apply.applied {
+    border-color: var(--color-success);
+    background: var(--color-success-soft);
+    color: var(--color-success);
+    cursor: default;
+}
+.patch-btn-revert {
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.patch-btn-revert:hover {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+}
+.patch-streaming {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
 /* Composer */
 .composer-wrap {
     padding: 10px 12px 12px;
@@ -753,8 +939,8 @@ html, body {
       <label for="scopeSelect">Escopo</label>
       <select id="scopeSelect" class="drawer-select">
         <option value="bancarios">Bancários (BB / BNB / Caixa)</option>
-        <option value="ti">Área de TI</option>
-        <option value="todos">Todos os PDFs</option>
+        <option value="ti">Tecnologia da Informação</option>
+        <option value="todos">Todos os PDFs (RAG)</option>
       </select>
     </div>
     <div class="drawer-row">
@@ -772,6 +958,7 @@ html, body {
     </div>
     <div class="card-pills">
       <button id="pillExplain" class="pill-btn primary" type="button">Explicar</button>
+      <button id="pillFix" class="pill-btn" type="button" title="Corrigir formatação, alternativas ou LaTeX deste card">Corrigir</button>
       <button id="pillSearch" class="pill-btn" type="button">PDFs</button>
     </div>
   </section>
@@ -810,6 +997,7 @@ html, body {
     cardDeck: "",
     cardPreview: "",
     answers: Object.create(null),
+    patches: Object.create(null),
   }};
 
   const root = document.getElementById("cbRoot");
@@ -825,6 +1013,7 @@ html, body {
   const cardDeck = document.getElementById("cardDeck");
   const cardPreview = document.getElementById("cardPreview");
   const pillExplain = document.getElementById("pillExplain");
+  const pillFix = document.getElementById("pillFix");
   const pillSearch = document.getElementById("pillSearch");
   const feed = document.getElementById("feed");
   const promptInput = document.getElementById("promptInput");
@@ -860,8 +1049,206 @@ html, body {
       .replace(/(^|[^*])\\*([^*]+)\\*(?=[^*]|$)/g, "$1<i>$2</i>");
   }}
 
+  const LATEX_SYMS = {{
+    neq: "\u2260", leq: "\u2264", le: "\u2264", geq: "\u2265", ge: "\u2265",
+    times: "\u00d7", cdot: "\u00b7", div: "\u00f7", pm: "\u00b1", mp: "\u2213",
+    approx: "\u2248", equiv: "\u2261", propto: "\u221d", infty: "\u221e",
+    Rightarrow: "\u21d2", Leftarrow: "\u21d0", Leftrightarrow: "\u21d4",
+    to: "\u2192", rightarrow: "\u2192", leftarrow: "\u2190", mapsto: "\u21a6",
+    "in": "\u2208", notin: "\u2209", subset: "\u2282", subseteq: "\u2286",
+    cup: "\u222a", cap: "\u2229", emptyset: "\u2205", forall: "\u2200", exists: "\u2203",
+    sum: "\u2211", prod: "\u220f", "int": "\u222b", partial: "\u2202", nabla: "\u2207",
+    circ: "\u2218", degree: "\u00b0", ldots: "\u2026", cdots: "\u22ef", dots: "\u2026",
+    alpha: "\u03b1", beta: "\u03b2", gamma: "\u03b3", delta: "\u03b4",
+    epsilon: "\u03b5", varepsilon: "\u03b5", zeta: "\u03b6", eta: "\u03b7",
+    theta: "\u03b8", iota: "\u03b9", kappa: "\u03ba", lambda: "\u03bb",
+    mu: "\u03bc", nu: "\u03bd", xi: "\u03be", pi: "\u03c0", rho: "\u03c1",
+    sigma: "\u03c3", tau: "\u03c4", phi: "\u03c6", varphi: "\u03c6",
+    chi: "\u03c7", psi: "\u03c8", omega: "\u03c9",
+    Gamma: "\u0393", Delta: "\u0394", Theta: "\u0398", Lambda: "\u039b",
+    Pi: "\u03a0", Sigma: "\u03a3", Phi: "\u03a6", Psi: "\u03a8", Omega: "\u03a9",
+    sqrt: "\u221a"
+  }};
+
+  function skipWs(s, pos) {{
+    while (pos < s.length && /\\s/.test(s[pos])) pos++;
+    return pos;
+  }}
+
+  function readTexArg(s, pos) {{
+    pos = skipWs(s, pos);
+    if (pos >= s.length) return {{ val: "", next: pos }};
+    if (s[pos] === "{{") {{
+      let depth = 0;
+      const start = pos + 1;
+      for (let i = pos; i < s.length; i++) {{
+        if (s[i] === "\\\\") {{ i++; continue; }}
+        if (s[i] === "{{") depth++;
+        else if (s[i] === "}}") {{
+          depth--;
+          if (depth === 0) return {{ val: s.slice(start, i), next: i + 1 }};
+        }}
+      }}
+      return {{ val: s.slice(start), next: s.length }};
+    }}
+    if (s[pos] === "\\\\") {{
+      const m = s.slice(pos).match(/^\\\\[A-Za-z]+/);
+      if (m) return {{ val: m[0], next: pos + m[0].length }};
+    }}
+    return {{ val: s[pos], next: pos + 1 }};
+  }}
+
+  function texToHtml(expr) {{
+    const s = String(expr || "");
+    let out = "";
+    let i = 0;
+    while (i < s.length) {{
+      const ch = s[i];
+      if (ch === "{{") {{
+        const inner = readTexArg(s, i);
+        out += texToHtml(inner.val);
+        i = inner.next;
+        continue;
+      }}
+      if (ch === "^" || ch === "_") {{
+        const tag = ch === "^" ? "sup" : "sub";
+        const cls = ch === "^" ? "m-sup" : "m-sub";
+        const arg = readTexArg(s, i + 1);
+        out += "<" + tag + ' class="' + cls + '">' + texToHtml(arg.val) + "</" + tag + ">";
+        i = arg.next;
+        continue;
+      }}
+      if (ch === "\\\\") {{
+        if (i + 1 < s.length) {{
+          const nxt = s[i + 1];
+          if (nxt === "\\\\") {{ out += "<br>"; i += 2; continue; }}
+          if (",;:!".indexOf(nxt) !== -1) {{ out += nxt === "!" ? "" : " "; i += 2; continue; }}
+          if ("%{{}}$_&#".indexOf(nxt) !== -1) {{ out += esc(nxt); i += 2; continue; }}
+        }}
+        const mCmd = s.slice(i).match(/^\\\\([A-Za-z]+)/);
+        if (mCmd) {{
+          const cmd = mCmd[1];
+          i += mCmd[0].length;
+          if (cmd === "frac" || cmd === "dfrac" || cmd === "tfrac") {{
+            const a = readTexArg(s, i);
+            const b = readTexArg(s, a.next);
+            out += '<span class="m-frac"><span class="m-num">' + texToHtml(a.val) + '</span><span class="m-den">' + texToHtml(b.val) + '</span></span>';
+            i = b.next;
+            continue;
+          }}
+          if (cmd === "sqrt") {{
+            let rootIdx = "";
+            let pos = skipWs(s, i);
+            if (s[pos] === "[") {{
+              const closeIdx = s.indexOf("]", pos + 1);
+              if (closeIdx !== -1) {{
+                rootIdx = '<sup class="m-sup">' + texToHtml(s.slice(pos + 1, closeIdx)) + "</sup>";
+                pos = closeIdx + 1;
+              }}
+            }}
+            const body = readTexArg(s, pos);
+            out += '<span class="m-sqrt">' + rootIdx + '\u221a<span class="m-sqrt-body">' + texToHtml(body.val) + "</span></span>";
+            i = body.next;
+            continue;
+          }}
+          if (cmd === "text" || cmd === "textrm" || cmd === "mathrm" || cmd === "operatorname") {{
+            const body = readTexArg(s, i);
+            out += '<span style="font-family:var(--font-primary);">' + esc(body.val) + "</span>";
+            i = body.next;
+            continue;
+          }}
+          if (cmd === "mathbf" || cmd === "textbf" || cmd === "boldsymbol") {{
+            const body = readTexArg(s, i);
+            out += "<b>" + texToHtml(body.val) + "</b>";
+            i = body.next;
+            continue;
+          }}
+          if (cmd === "textit") {{
+            const body = readTexArg(s, i);
+            out += "<i>" + texToHtml(body.val) + "</i>";
+            i = body.next;
+            continue;
+          }}
+          if (cmd === "overline") {{
+            const body = readTexArg(s, i);
+            out += '<span style="border-top:1px solid currentColor;padding:0 1px;">' + texToHtml(body.val) + "</span>";
+            i = body.next;
+            continue;
+          }}
+          if (cmd === "left" || cmd === "right" || cmd === "displaystyle") {{
+            continue;
+          }}
+          if (cmd === "quad" || cmd === "qquad") {{
+            out += " &nbsp; ";
+            continue;
+          }}
+          if (Object.prototype.hasOwnProperty.call(LATEX_SYMS, cmd)) {{
+            out += LATEX_SYMS[cmd];
+            continue;
+          }}
+          out += esc(cmd);
+          continue;
+        }}
+      }}
+      if (ch === "&") {{ out += " "; i++; continue; }}
+      out += esc(ch);
+      i++;
+    }}
+    return out;
+  }}
+
+  function looksLikeCurrency(inner) {{
+    const s = String(inner || "").trim();
+    if (!s) return true;
+    const hasMath = /[\\\\^_={{}}+<>/]/.test(s);
+    if (!hasMath && /^\\d/.test(s)) return true;
+    if (!hasMath && s.split(/\\s+/).length >= 4) return true;
+    return false;
+  }}
+
+  function renderLatex(expr, isBlock) {{
+    const body = texToHtml(String(expr || "").trim());
+    return isBlock
+      ? '<div class="math-block">' + body + "</div>"
+      : '<span class="math-inline">' + body + "</span>";
+  }}
+
   function renderMd(raw) {{
-    const lines = esc(raw).split(/\\r?\\n/);
+    let src = String(raw || "");
+    src = src.replace(/```anki_card_patch\\s*[\\s\\S]*?```/gi, "");
+    let pendingPatch = false;
+    if (/```anki_card_patch\\b/i.test(src)) {{
+      src = src.replace(/```anki_card_patch[\\s\\S]*$/i, "");
+      pendingPatch = true;
+    }}
+
+    const codeSlots = [];
+    src = src.replace(/```([A-Za-z0-9_-]*)\\r?\\n([\\s\\S]*?)```/g, function(_, _lang, body) {{
+      const idx = codeSlots.length;
+      codeSlots.push("<pre><code>" + esc(String(body || "").replace(/\\r?\\n$/, "")) + "</code></pre>");
+      return "@@CBCODE" + idx + "@@";
+    }});
+
+    const mathSlots = [];
+    function stashMath(expr, isBlock) {{
+      const idx = mathSlots.length;
+      mathSlots.push(renderLatex(expr, isBlock));
+      return "@@CBMATH" + idx + "@@";
+    }}
+    src = src.replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, function(m, expr) {{
+      return String(expr || "").trim() ? stashMath(expr, true) : m;
+    }});
+    src = src.replace(/\\\\\\[([\\s\\S]+?)\\\\\\]/g, function(m, expr) {{
+      return String(expr || "").trim() ? stashMath(expr, true) : m;
+    }});
+    src = src.replace(/\\\\\\(([^)\\n]+?)\\\\\\)/g, function(m, expr) {{
+      return String(expr || "").trim() ? stashMath(expr, false) : m;
+    }});
+    src = src.replace(/(?<![A-Za-z0-9\\\\$R])\\$(?!\\s)([^$\\n]+?)(?<!\\s)\\$(?!\\d)/g, function(m, expr) {{
+      return looksLikeCurrency(expr) ? m : stashMath(expr, false);
+    }});
+
+    const lines = esc(src).split(/\\r?\\n/);
     const out = [];
     let listTag = null;
     let para = [];
@@ -885,6 +1272,27 @@ html, body {
         flushPara();
         closeList();
         continue;
+      }}
+      if (/^(?:-{{3,}}|\\*{{3,}}|_{{3,}})$/.test(s)) {{
+        flushPara();
+        closeList();
+        out.push("<hr>");
+        continue;
+      }}
+      if (/^@@CBCODE\\d+@@$/.test(s)) {{
+        flushPara();
+        closeList();
+        out.push(s);
+        continue;
+      }}
+      if (/^@@CBMATH\\d+@@$/.test(s)) {{
+        const mIdx = Number(s.slice(8, -2));
+        if (mathSlots[mIdx] && mathSlots[mIdx].indexOf('class="math-block"') !== -1) {{
+          flushPara();
+          closeList();
+          out.push(s);
+          continue;
+        }}
       }}
       if (s.startsWith("### ")) {{
         flushPara();
@@ -932,7 +1340,58 @@ html, body {
     }}
     flushPara();
     closeList();
-    return out.join("");
+
+    let resHtml = out.join("");
+    resHtml = resHtml.replace(/@@CBCODE(\\d+)@@/g, function(_, idx) {{
+      return codeSlots[Number(idx)] || "";
+    }});
+    resHtml = resHtml.replace(/@@CBMATH(\\d+)@@/g, function(_, idx) {{
+      return mathSlots[Number(idx)] || "";
+    }});
+    if (pendingPatch) {{
+      resHtml += '<div class="patch-streaming">Preparando ajuste estruturado do card...</div>';
+    }}
+    return resHtml;
+  }}
+
+  function formatCardPreview(rawHtml) {{
+    let txt = String(rawHtml || "");
+    txt = txt.replace(/<img[^>]*>/gi, " [Imagem] ").replace(/\\[\\[IMG_\\d+\\]\\]/g, " [Imagem] ");
+    txt = txt.replace(new RegExp("<(?:br|/p|/div|/li|/tr|/h[1-6])[^>]*>", "gi"), "\\n");
+    txt = txt.replace(/<[^>]+>/g, " ");
+    txt = txt
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    txt = txt.replace(/[ \\t]+/g, " ").replace(/\\n[ \\t]+/g, "\\n").replace(/\\n{{3,}}/g, "\\n\\n").trim();
+    return renderMd(txt);
+  }}
+
+  function renderPatchCard(msgId, patch) {{
+    if (!patch) return "";
+    state.patches[msgId] = patch;
+    const parts = [];
+    if (patch.front_html) {{
+      parts.push('<div class="patch-section"><div class="patch-sec-label">Frente proposta</div><div class="patch-preview">' + formatCardPreview(patch.front_html) + "</div></div>");
+    }}
+    if (patch.back_html) {{
+      parts.push('<div class="patch-section"><div class="patch-sec-label">Verso proposto</div><div class="patch-preview">' + formatCardPreview(patch.back_html) + "</div></div>");
+    }}
+    const imgInfo = patch.restored_images ? (" (" + patch.restored_images + " imagem(ns) preservada(s))") : "";
+    return '<div class="patch-card" id="patch-' + esc(msgId) + '">'
+      + '<div class="patch-head">'
+      +   '<span class="patch-badge">Ajuste sugerido no card</span>'
+      +   '<span class="patch-meta">' + esc((patch.front_html ? "Frente" : "") + (patch.front_html && patch.back_html ? " + " : "") + (patch.back_html ? "Verso" : "") + imgInfo) + "</span>"
+      + "</div>"
+      + '<div class="patch-summary">' + esc(patch.summary || "Reorganizar formatação e fórmulas.") + "</div>"
+      + parts.join("")
+      + '<div class="patch-actions" id="patch-actions-' + esc(msgId) + '">'
+      +   '<button type="button" class="patch-btn-apply" data-apply-patch="' + esc(msgId) + '">' + SVG_CHECK + "<span>Aplicar no Card</span></button>"
+      + "</div>"
+      + "</div>";
   }}
 
   function renderSources(hits) {{
@@ -963,6 +1422,7 @@ html, body {
   function renderEmptyState() {{
     const cardChips = state.hasCard
       ? '<button type="button" class="empty-chip" data-quick="explain">Explicar questão atual</button>'
+        + '<button type="button" class="empty-chip" data-quick="fix">Corrigir formatação da questão</button>'
         + '<button type="button" class="empty-chip" data-quick="search">Trechos da questão nos PDFs</button>'
       : '<button type="button" class="empty-chip" data-quick-query="O que é taxa Selic e quem define?">O que é Taxa Selic?</button>'
         + '<button type="button" class="empty-chip" data-quick-query="Diferença entre PIX e TED no SPB">PIX vs TED</button>';
@@ -971,7 +1431,7 @@ html, body {
       '<div class="empty-state">'
       + '<div class="empty-badge">' + SVG_SPARK + '</div>'
       + '<div class="empty-title">Cerebrum.IA Tutor</div>'
-      + '<div class="empty-sub">Antigravity conectado ao seu índice RAG local (SQLite FTS5). Consulte a questão atual ou pergunte direto.</div>'
+      + '<div class="empty-sub">Antigravity conectado a 1.160 PDFs (Bancários e TI). Consulte a questão atual ou pergunte direto.</div>'
       + '<div class="empty-chips">' + cardChips + '</div>'
       + '</div>';
   }}
@@ -988,6 +1448,7 @@ html, body {
     btnSend.disabled = state.busy;
     btnReset.disabled = state.busy;
     pillExplain.disabled = state.busy;
+    pillFix.disabled = state.busy;
   }}
 
   function autoResizeInput() {{
@@ -1089,8 +1550,10 @@ html, body {
         bodyEl.innerHTML = renderMd(data.answer || "");
         const saveDisabled = state.hasCard ? "" : " disabled";
         const shortModel = String(MODEL_LABELS[data.model] || data.model || "").replace(/\\s*\\([^)]*\\)/, "");
+        const patchHtml = data.cardPatch ? renderPatchCard(data.msgId, data.cardPatch) : "";
         extraEl.innerHTML =
-          renderSources(data.sources || [])
+          patchHtml
+          + renderSources(data.sources || [])
           + '<div class="msg-footer">'
           + '<div class="msg-actions">'
           + '<button type="button" class="act-btn" data-save-id="' + esc(data.msgId) + '"' + saveDisabled + '>' + SVG_SAVE + '<span>Salvar no Verso</span></button>'
@@ -1127,6 +1590,7 @@ html, body {
     }},
     clearChat: function() {{
       state.answers = Object.create(null);
+      state.patches = Object.create(null);
       setBusy(false);
       renderEmptyState();
     }},
@@ -1135,6 +1599,19 @@ html, body {
       if (!btn) return;
       btn.classList.add("saved");
       btn.innerHTML = SVG_CHECK + "<span>Salvo</span>";
+    }},
+    markPatchApplied: function(patchId) {{
+      const wrap = document.getElementById("patch-actions-" + patchId);
+      if (!wrap) return;
+      wrap.innerHTML =
+        '<button type="button" class="patch-btn-apply applied" disabled>' + SVG_CHECK + "<span>Aplicado no Card</span></button>"
+        + '<button type="button" class="patch-btn-revert" data-revert-patch="' + esc(patchId) + '">Desfazer</button>';
+    }},
+    markPatchReverted: function(patchId) {{
+      const wrap = document.getElementById("patch-actions-" + patchId);
+      if (!wrap) return;
+      wrap.innerHTML =
+        '<button type="button" class="patch-btn-apply" data-apply-patch="' + esc(patchId) + '">' + SVG_CHECK + "<span>Aplicar no Card</span></button>";
     }},
   }};
 
@@ -1162,6 +1639,7 @@ html, body {
   }});
 
   pillExplain.addEventListener("click", () => sendBridge({{ action: "explain_card" }}));
+  pillFix.addEventListener("click", () => sendBridge({{ action: "fix_card" }}));
   pillSearch.addEventListener("click", () => sendBridge({{ action: "search_card" }}));
 
   modeTutor.addEventListener("click", () => {{
@@ -1216,10 +1694,23 @@ html, body {
       }}
       return;
     }}
+    const applyBtn = e.target.closest("[data-apply-patch]");
+    if (applyBtn) {{
+      const pid = applyBtn.getAttribute("data-apply-patch");
+      if (pid) sendBridge({{ action: "apply_card_patch", patchId: pid }});
+      return;
+    }}
+    const revertBtn = e.target.closest("[data-revert-patch]");
+    if (revertBtn) {{
+      const pid = revertBtn.getAttribute("data-revert-patch");
+      if (pid) sendBridge({{ action: "revert_card_patch", patchId: pid }});
+      return;
+    }}
     const qBtn = e.target.closest("[data-quick]");
     if (qBtn) {{
       const act = qBtn.getAttribute("data-quick");
       if (act === "explain") sendBridge({{ action: "explain_card" }});
+      if (act === "fix") sendBridge({{ action: "fix_card" }});
       if (act === "search") sendBridge({{ action: "search_card" }});
       return;
     }}

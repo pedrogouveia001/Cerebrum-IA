@@ -28,6 +28,67 @@ def build_minimal_dock_qss(dark: bool) -> str:
 """
 
 
+_INLINE_MATH_RE = re.compile(
+    r"(?<![A-Za-z0-9\\$R])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)"
+)
+_BLOCK_MATH_RE = re.compile(r"\$\$([\s\S]+?)\$\$")
+
+
+def _looks_like_currency(expr: str) -> bool:
+    s = expr.strip()
+    if not s:
+        return True
+    has_math_signal = any(ch in s for ch in ("\\", "^", "_", "=", "{", "}", "+", "<", ">", "/"))
+    if not has_math_signal and re.match(r"^\d", s):
+        return True
+    if not has_math_signal and len(s.split()) >= 4:
+        return True
+    return False
+
+
+def _protect_math_for_anki(raw: str) -> tuple[str, list[str]]:
+    """Extrai $$...$$ e $...$ (nao monetario) convertendo para \\[...\\] e \\(...\\) do MathJax do Anki."""
+    slots: list[str] = []
+
+    def stash(mj_text: str) -> str:
+        idx = len(slots)
+        slots.append(mj_text)
+        return f"@@CBMATH{idx}@@"
+
+    def repl_block(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        if not inner:
+            return m.group(0)
+        return stash(f'<div style="margin:6px 0;text-align:center;">\\[{inner}\\]</div>')
+
+    text = _BLOCK_MATH_RE.sub(repl_block, raw or "")
+
+    def repl_bracket_block(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        if not inner:
+            return m.group(0)
+        return stash(f'<div style="margin:6px 0;text-align:center;">\\[{inner}\\]</div>')
+
+    text = re.sub(r"\\\[([\s\S]+?)\\\]", repl_bracket_block, text)
+
+    def repl_paren_inline(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        if not inner:
+            return m.group(0)
+        return stash(f"\\({inner}\\)")
+
+    text = re.sub(r"\\\(([^)\n]+?)\\\)", repl_paren_inline, text)
+
+    def repl_inline(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        if _looks_like_currency(inner):
+            return m.group(0)
+        return stash(f"\\({inner}\\)")
+
+    text = _INLINE_MATH_RE.sub(repl_inline, text)
+    return text, slots
+
+
 def _format_inline_markdown(escaped_line: str, code_bg: str) -> str:
     text = re.sub(
         r"`([^`]+)`",
@@ -43,13 +104,30 @@ def _format_inline_markdown(escaped_line: str, code_bg: str) -> str:
 
 
 def render_markdown_html(text: str, dark: bool = False) -> str:
-    """Converte Markdown simples para HTML seguro apos html.escape (para salvar no Verso)."""
+    """Converte Markdown + LaTeX para HTML seguro com MathJax nativo \\[...\\]/\\(...\\) para salvar no Verso."""
     accent = "#8b5cf6" if dark else "#6d4aff"
     border = "rgba(255, 255, 255, 0.12)" if dark else "rgba(0, 0, 0, 0.12)"
     muted = "#a1a1aa" if dark else "#4b5563"
     code_bg = "rgba(255, 255, 255, 0.08)" if dark else "rgba(139, 92, 246, 0.08)"
 
-    lines = html.escape(text or "").splitlines()
+    cleaned = re.sub(r"```anki_card_patch\s*[\s\S]*?```", "", text or "", flags=re.I)
+    escaped = html.escape(cleaned)
+    protected, math_slots = _protect_math_for_anki(escaped)
+
+    code_blocks: list[str] = []
+
+    def stash_code(m: re.Match[str]) -> str:
+        idx = len(code_blocks)
+        body = m.group(1).strip("\r\n")
+        code_blocks.append(
+            f'<pre style="margin:6px 0;padding:8px 10px;border-radius:6px;background:{code_bg};'
+            f'overflow-x:auto;font-family:Consolas,monospace;font-size:12px;"><code>{body}</code></pre>'
+        )
+        return f"@@CBCODE{idx}@@"
+
+    protected = re.sub(r"```[A-Za-z0-9_-]*\r?\n([\s\S]*?)```", stash_code, protected)
+
+    lines = protected.splitlines()
     out: list[str] = []
     list_tag: str | None = None
     para_lines: list[str] = []
@@ -70,6 +148,18 @@ def render_markdown_html(text: str, dark: bool = False) -> str:
         if not stripped:
             flush_para()
             close_list()
+            continue
+
+        if re.match(r"^(?:-{3,}|\*{3,}|_{3,})$", stripped):
+            flush_para()
+            close_list()
+            out.append(f'<hr style="border:none;border-top:1px solid {border};margin:8px 0;">')
+            continue
+
+        if re.match(r"^@@CBCODE\d+@@$", stripped):
+            flush_para()
+            close_list()
+            out.append(stripped)
             continue
 
         if stripped.startswith("### "):
@@ -125,7 +215,13 @@ def render_markdown_html(text: str, dark: bool = False) -> str:
 
     flush_para()
     close_list()
-    return "".join(out)
+
+    joined = "".join(out)
+    for idx, block in enumerate(code_blocks):
+        joined = joined.replace(f"@@CBCODE{idx}@@", block)
+    for idx, mj in enumerate(math_slots):
+        joined = joined.replace(f"@@CBMATH{idx}@@", mj)
+    return joined
 
 
 _CLEAN_VARS_CSS = """

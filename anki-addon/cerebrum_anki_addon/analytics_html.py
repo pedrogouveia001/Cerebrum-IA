@@ -1974,19 +1974,21 @@ _JS = r"""
 
 
 def build_analytics_page(data: dict[str, Any], dark: bool) -> tuple[str, str]:
-    """Gera o HTML completo do dashboard de desempenho e retorna (html, title)."""
-    body_cls = "dark nightMode" if dark else ""
+    """Gera (head_html, body_html) para AnkiWebView.stdHtml com tema claro/escuro."""
     payload = _safe_json_for_script(data)
-    title = "Cerebrum.IA — Análise por Disciplina e Assunto"
-    html = f"""<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>{title}</title>
-<style>{_CSS}</style>
-</head>
-<body class="{body_cls}">
+    head_html = f"""<meta charset="utf-8"/>
+<title>Cerebrum.IA — Análise por Disciplina e Assunto</title>
+<style>{_CSS}</style>"""
+    dark_js = "true" if dark else "false"
+    body_html = f"""<script>
+(function() {{
+  if ({dark_js}) {{
+    document.body.classList.add("dark", "nightMode");
+  }} else {{
+    document.body.classList.remove("dark", "nightMode", "night_mode");
+  }}
+}})();
+</script>
 <div class="cb-shell">
   <header class="cb-header">
     <div class="cb-brand">
@@ -2227,7 +2229,5 @@ def build_analytics_page(data: dict[str, Any], dark: bool) -> tuple[str, str]:
 
 <div class="chart-tooltip" id="chartTooltip"></div>
 <script>window.__CEREBRUM_INIT_DATA__ = {payload};</script>
-<script>{_JS}</script>
-</body>
-</html>"""
-    return html, title
+<script>{_JS}</script>"""
+    return head_html, body_html

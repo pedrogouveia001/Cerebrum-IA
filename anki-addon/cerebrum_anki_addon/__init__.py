@@ -22,6 +22,7 @@ from .rag_core import (
     DEFAULT_AGY_MODEL,
     ask_rag_tutor,
     configure_runtime,
+    extract_injected_blocks,
     open_pdf_at_page,
     reset_tutor_session,
     search_rag_chunks,
@@ -73,6 +74,7 @@ class CerebrumRagDock(QDockWidget):
         self.setMinimumWidth(360)
 
         self.current_card_id: int | None = None
+        self.current_note_id: int | None = None
         self.current_deck_name: str = ""
         self.current_front_raw: str = ""
         self.current_back_raw: str = ""
@@ -86,6 +88,8 @@ class CerebrumRagDock(QDockWidget):
         self._pending_js: list[str] = []
         self._dark = is_night_mode()
         self._answers_by_id: dict[str, str] = {}
+        self._pending_patches: dict[str, dict[str, Any]] = {}
+        self._applied_patches: dict[str, dict[str, Any]] = {}
 
         container = QWidget(self)
         layout = QVBoxLayout(container)
@@ -155,14 +159,11 @@ class CerebrumRagDock(QDockWidget):
         try:
             note = card.note()
             deck_name = mw.col.decks.name(card.did)
-            front_raw = note.fields[0] if len(note.fields) > 0 else ""
+            frente_idx = self._find_frente_index(note)
+            front_raw = note.fields[frente_idx] if frente_idx < len(note.fields) else ""
             back_raw = self._read_back_field(note)
-            if len(note.fields) >= 3 and "frente" in [k.lower() for k in note.keys()]:
-                for idx_k, k in enumerate(note.keys()):
-                    if k.lower() == "frente":
-                        front_raw = note.fields[idx_k]
-                        break
             self.current_card_id = int(card.id)
+            self.current_note_id = int(note.id)
             self.current_deck_name = deck_name
             self.current_front_raw = front_raw
             self.current_back_raw = back_raw
@@ -171,6 +172,14 @@ class CerebrumRagDock(QDockWidget):
             self._push_card_to_web()
         except Exception:
             pass
+
+    @staticmethod
+    def _find_frente_index(note: Any) -> int:
+        keys = [k.lower() for k in note.keys()]
+        for target in ("frente", "front", "pergunta", "questao", "questão"):
+            if target in keys:
+                return keys.index(target)
+        return 0
 
     @staticmethod
     def _find_verso_index(note: Any) -> int:
@@ -220,6 +229,15 @@ class CerebrumRagDock(QDockWidget):
         if action == "explain_card":
             self.explain_current_card()
             return True
+        if action == "fix_card":
+            self.fix_current_card()
+            return True
+        if action == "apply_card_patch":
+            self._apply_card_patch(str(data.get("patchId", "")))
+            return True
+        if action == "revert_card_patch":
+            self._revert_card_patch(str(data.get("patchId", "")))
+            return True
         if action == "search_card":
             self.search_current_card()
             return True
@@ -245,6 +263,8 @@ class CerebrumRagDock(QDockWidget):
 
             def done() -> None:
                 self._answers_by_id.clear()
+                self._pending_patches.clear()
+                self._applied_patches.clear()
                 self._eval_js("clearChat", {})
                 tooltip("Nova sessão do Antigravity iniciada.")
 
@@ -289,11 +309,27 @@ class CerebrumRagDock(QDockWidget):
             rag_query=strip_html(self.current_front_raw),
         )
 
+    def fix_current_card(self) -> None:
+        if not self.current_front_raw:
+            tooltip("Abra uma questão no revisor primeiro.")
+            return
+        self._run_tutor_async(
+            (
+                "Analise a formatação HTML e LaTeX da Frente e do Verso desta questão. "
+                "Corrija quebras ruins, alternativas desalinhadas, HTML sujo ou fórmulas fora do MathJax "
+                "e gere o bloco ```anki_card_patch``` preservando integralmente eventuais [[IMG_N]] e o gabarito."
+            ),
+            display_user_text="Analisar e corrigir a formatação desta questão.",
+            rag_query=strip_html(self.current_front_raw),
+            fix_mode=True,
+        )
+
     def _run_tutor_async(
         self,
         prompt_question: str,
         display_user_text: str,
         rag_query: str = "",
+        fix_mode: bool = False,
     ) -> None:
         if self._busy:
             tooltip("Antigravity já está processando uma pergunta...")
@@ -309,6 +345,7 @@ class CerebrumRagDock(QDockWidget):
         front = self.current_front_raw
         back = self.current_back_raw
         deck_name = self.current_deck_name
+        target_note_id = self.current_note_id
 
         self._eval_js("beginTurn", {"msgId": msg_id, "userText": display_user_text})
 
@@ -338,14 +375,27 @@ class CerebrumRagDock(QDockWidget):
                 model_id=model_id,
                 on_chunk=on_chunk,
                 rag_query=rag_query,
+                fix_mode=fix_mode,
             )
 
             def on_done() -> None:
                 if self._request_seq != req_seq:
                     return
                 self._busy = False
+                patch_payload = None
                 if res.get("ok"):
                     self._answers_by_id[msg_id] = res["answer"]
+                    raw_patch = res.get("card_patch")
+                    if raw_patch and target_note_id:
+                        patch_payload = {
+                            "patchId": msg_id,
+                            "noteId": target_note_id,
+                            "summary": raw_patch.get("summary", ""),
+                            "front_html": raw_patch.get("front_html"),
+                            "back_html": raw_patch.get("back_html"),
+                            "restored_images": int(raw_patch.get("restored_images") or 0),
+                        }
+                        self._pending_patches[msg_id] = patch_payload
                 self._eval_js(
                     "finishTurn",
                     {
@@ -355,12 +405,87 @@ class CerebrumRagDock(QDockWidget):
                         "sources": res.get("sources", []),
                         "model": res.get("model", model_id),
                         "error": res.get("error", ""),
+                        "cardPatch": patch_payload,
                     },
                 )
 
             mw.taskman.run_on_main(on_done)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_card_patch(self, patch_id: str) -> None:
+        patch = self._pending_patches.get(patch_id)
+        if not patch or not mw or not mw.col:
+            tooltip("Ajuste não encontrado ou expirado.")
+            return
+        note_id = int(patch.get("noteId") or 0)
+        if not note_id:
+            tooltip("Card alvo indisponível.")
+            return
+        try:
+            note = mw.col.get_note(note_id)
+            f_idx = self._find_frente_index(note)
+            b_idx = self._find_verso_index(note)
+            old_front = note.fields[f_idx] if f_idx < len(note.fields) else ""
+            old_back = note.fields[b_idx] if b_idx < len(note.fields) else ""
+
+            self._applied_patches[patch_id] = {
+                "note_id": note_id,
+                "front_idx": f_idx,
+                "old_front": old_front,
+                "back_idx": b_idx,
+                "old_back": old_back,
+            }
+
+            if patch.get("front_html") is not None and f_idx < len(note.fields):
+                note.fields[f_idx] = str(patch["front_html"])
+            if patch.get("back_html") is not None and b_idx < len(note.fields):
+                _, preserved_blocks = extract_injected_blocks(old_back)
+                new_back = str(patch["back_html"])
+                if preserved_blocks:
+                    new_back = new_back.rstrip() + "".join(preserved_blocks)
+                note.fields[b_idx] = new_back
+
+            mw.col.update_note(note)
+            if mw.reviewer and mw.reviewer.card and int(mw.reviewer.card.nid) == note_id:
+                mw.reviewer.card.load()
+                if mw.reviewer.state in ("question", "answer"):
+                    mw.reviewer._redraw_current_card()
+                self.current_front_raw = note.fields[f_idx] if f_idx < len(note.fields) else ""
+                self.current_back_raw = note.fields[b_idx] if b_idx < len(note.fields) else ""
+                self._push_card_to_web()
+            self._eval_js("markPatchApplied", patch_id)
+            tooltip("Ajuste aplicado no card!")
+        except Exception as exc:
+            tooltip(f"Erro ao aplicar ajuste: {exc}")
+
+    def _revert_card_patch(self, patch_id: str) -> None:
+        snap = self._applied_patches.get(patch_id)
+        if not snap or not mw or not mw.col:
+            tooltip("Estado original indisponível para desfazer.")
+            return
+        try:
+            note_id = int(snap["note_id"])
+            note = mw.col.get_note(note_id)
+            f_idx = int(snap["front_idx"])
+            b_idx = int(snap["back_idx"])
+            if f_idx < len(note.fields):
+                note.fields[f_idx] = str(snap["old_front"])
+            if b_idx < len(note.fields):
+                note.fields[b_idx] = str(snap["old_back"])
+            mw.col.update_note(note)
+            if mw.reviewer and mw.reviewer.card and int(mw.reviewer.card.nid) == note_id:
+                mw.reviewer.card.load()
+                if mw.reviewer.state in ("question", "answer"):
+                    mw.reviewer._redraw_current_card()
+                self.current_front_raw = note.fields[f_idx] if f_idx < len(note.fields) else ""
+                self.current_back_raw = note.fields[b_idx] if b_idx < len(note.fields) else ""
+                self._push_card_to_web()
+            self._applied_patches.pop(patch_id, None)
+            self._eval_js("markPatchReverted", patch_id)
+            tooltip("Card restaurado ao estado anterior.")
+        except Exception as exc:
+            tooltip(f"Erro ao desfazer ajuste: {exc}")
 
     def _save_answer_by_id(self, msg_id: str) -> None:
         answer = self._answers_by_id.get(msg_id, "")
@@ -611,6 +736,8 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
                 dock.search_current_card()
             elif action == "explain":
                 dock.explain_current_card()
+            elif action == "fix":
+                dock.fix_current_card()
         return (True, None)
 
     return handled
