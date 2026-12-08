@@ -283,12 +283,40 @@ body.fancy {
     padding: 0 !important;
 }
 .header {
+    display: grid !important;
+    grid-template-columns: 1fr auto 1fr !important;
+    align-items: center !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background: var(--bg-base) !important;
     border-bottom: none !important;
 }
+.header .left-tray {
+    grid-column: 1 !important;
+    justify-self: start !important;
+    min-width: 0 !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+.header .right-tray {
+    grid-column: 3 !important;
+    justify-self: end !important;
+    min-width: 0 !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
 body.fancy .toolbar,
 body.fancy:not(.flat) .toolbar {
-    margin: 6px auto 2px auto !important;
+    grid-column: 2 !important;
+    justify-self: center !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: fit-content !important;
+    margin: 6px 0 2px 0 !important;
     padding: 3px 6px !important;
     border-radius: 999px !important;
     background: var(--bg-surface) !important;
@@ -358,6 +386,18 @@ body.fancy:not(.flat) .hitem#cerebrum_analytics:hover,
 #cerebrum_analytics:hover {
     background: rgba(56, 189, 248, 0.14) !important;
     color: var(--color-info) !important;
+}
+body.fancy .hitem#cerebrum_simulados,
+body.fancy:not(.flat) .hitem#cerebrum_simulados,
+#cerebrum_simulados {
+    color: var(--color-success) !important;
+    font-weight: 600 !important;
+}
+body.fancy .hitem#cerebrum_simulados:hover,
+body.fancy:not(.flat) .hitem#cerebrum_simulados:hover,
+#cerebrum_simulados:hover {
+    background: var(--color-success-soft) !important;
+    color: var(--color-success) !important;
 }
 """
 

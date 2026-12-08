@@ -917,6 +917,11 @@ def _toggle_dock() -> None:
 
 def _on_top_toolbar_links(links: list[str], toolbar: Any) -> None:
     try:
+        links[:] = [
+            lnk
+            for lnk in links
+            if not re.search(r"""(?:id\s*=\s*['"]?|pycmd\(['"])(?:browse|stats)\b""", lnk, re.I)
+        ]
         links.append(
             toolbar.create_link(
                 "cerebrum_simulados",
