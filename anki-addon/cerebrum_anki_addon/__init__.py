@@ -984,19 +984,19 @@ def _on_top_toolbar_links(links: list[str], toolbar: Any) -> None:
             )
         )
         dark_now = is_night_mode()
-        links.append(
-            toolbar.create_link(
-                "cerebrum_theme",
-                _SUN_SVG if dark_now else _MOON_SVG,
-                _toggle_theme,
-                tip=(
-                    "Alternar para modo claro (Ctrl+Shift+D)"
-                    if dark_now
-                    else "Alternar para modo escuro (Ctrl+Shift+D)"
-                ),
-                id="cerebrum_theme",
-            )
+        theme_link = toolbar.create_link(
+            "cerebrum_theme",
+            "Tema",
+            _toggle_theme,
+            tip=(
+                "Alternar para modo claro (Ctrl+Shift+D)"
+                if dark_now
+                else "Alternar para modo escuro (Ctrl+Shift+D)"
+            ),
+            id="cerebrum_theme",
         )
+        theme_svg = _SUN_SVG if dark_now else _MOON_SVG
+        links.append(theme_link.replace(">Tema</a>", f">{theme_svg}</a>"))
     except Exception:
         pass
 
