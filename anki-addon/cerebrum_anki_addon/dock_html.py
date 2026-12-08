@@ -939,6 +939,7 @@ html, body {
       <label for="scopeSelect">Escopo</label>
       <select id="scopeSelect" class="drawer-select">
         <option value="bancarios">Bancários (BB / BNB / Caixa)</option>
+        <option value="cpa">CPA (ANBIMA 2026)</option>
         <option value="ti">Tecnologia da Informação</option>
         <option value="todos">Todos os PDFs (RAG)</option>
       </select>

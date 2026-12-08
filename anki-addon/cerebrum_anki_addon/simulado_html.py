@@ -916,7 +916,7 @@ _JS = r"""
 
     document.getElementById("qStem").innerHTML = renderRich(q.stem);
 
-    const optKeys = q.question_style === "ce" ? ["C", "E"] : ["A", "B", "C", "D", "E"];
+    const optKeys = q.question_style === "ce" ? ["C", "E"] : (q.question_style === "mc4" ? ["A", "B", "C", "D"] : ["A", "B", "C", "D", "E"]);
     const optsHost = document.getElementById("qOptions");
     optsHost.innerHTML = optKeys.filter(function(k) { return q.options && q.options[k]; }).map(function(k) {
       const sel = q.user_answer === k;
@@ -1353,6 +1353,7 @@ def build_simulado_page(init_payload: dict[str, Any], dark: bool) -> tuple[str, 
             <button type="button" class="seg-btn" data-val="Cebraspe">Cebraspe (C/E)</button>
             <button type="button" class="seg-btn" data-val="FGV">FGV (A-E)</button>
             <button type="button" class="seg-btn" data-val="FCC">FCC (A-E)</button>
+            <button type="button" class="seg-btn" data-val="ANBIMA">ANBIMA (A-D)</button>
           </div>
         </div>
 

@@ -119,9 +119,17 @@ SHORT_TECH_TOKENS = {
     "selic", "price", "susep", "prev", "irpf", "iof", "cdb", "rdb", "lci", "lca", "lc",
     "ccb", "deb", "ipo", "etf", "iso", "http", "https", "dns", "tcp", "udp", "vpn", "tls",
     "ssl", "xss", "csrf", "rls", "api", "rest", "json", "xml", "ia", "llm", "rag",
+    "cpa", "cpr", "cpa10", "cpa20", "cea", "pld", "ftp", "esg", "is", "fif", "fii",
+    "fidc", "fip", "bdr", "coe", "cri", "cra", "ltn", "ntn", "lft", "igp", "ipca",
+    "tr", "fgc", "coaf", "anbima", "drex",
 }
 
 DECK_DISCIPLINA_MAP: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("01 estrutura e din", ("CPA - Estrutura e Dinâmica do SFN", "CPA - Edital e Programa", "Conhecimentos Bancários")),
+    ("02 produtos do mercado", ("CPA - Produtos do Mercado Financeiro", "CPA - Edital e Programa", "Conhecimentos Bancários")),
+    ("03 relacionamento com o cliente", ("CPA - Relacionamento com o Cliente", "CPA - Edital e Programa", "Ética e Compliance")),
+    ("04 inovação", ("CPA - Inovação e Desenvolvimento de Mercado", "CPA - Edital e Programa", "Atualidades do Mercado Financeiro")),
+    ("04 inovacao", ("CPA - Inovação e Desenvolvimento de Mercado", "CPA - Edital e Programa", "Atualidades do Mercado Financeiro")),
     ("01 conhecimentos banc", ("Conhecimentos Bancários", "Atualidades do Mercado Financeiro")),
     ("02 vendas", ("Vendas e Negociação", "Atendimento Bancário")),
     ("03 informática", ("Informática e TI",)),
@@ -313,8 +321,10 @@ def _run_fts_query(
 
     if scope == "bancarios":
         where.append("d.concurso_tag IN ('BB', 'BNB', 'CAIXA', 'CAIXA,BNB')")
+    elif scope == "cpa":
+        where.append("d.concurso_tag = 'CPA'")
     elif scope == "ti":
-        where.append("d.concurso_tag NOT IN ('BB', 'BNB', 'CAIXA', 'CAIXA,BNB')")
+        where.append("d.concurso_tag NOT IN ('BB', 'BNB', 'CAIXA', 'CAIXA,BNB', 'CPA')")
 
     if disciplinas:
         placeholders = ",".join("?" for _ in disciplinas)
@@ -357,7 +367,7 @@ def search_rag_chunks(
         return []
 
     fts_query = " OR ".join(f'"{t}"' for t in tokens)
-    discs = infer_disciplinas_from_deck(deck_name) if scope == "bancarios" else ()
+    discs = infer_disciplinas_from_deck(deck_name) if scope in ("bancarios", "cpa") else ()
     exclude_fallback = () if "Redação Discursiva" in discs else ("Redação Discursiva",)
 
     conn = sqlite3.connect(f"file:{resolved_db}?mode=ro", uri=True, timeout=2.5)
@@ -368,6 +378,14 @@ def search_rag_chunks(
         if len(rows) < limit:
             fallback_rows = _run_fts_query(conn, fts_query, scope, None, exclude_fallback, limit * 4)
             rows.extend(fallback_rows)
+        if scope == "cpa" and len(rows) < limit:
+            cpa_bank_discs = (
+                "Conhecimentos Bancários",
+                "Atualidades do Mercado Financeiro",
+                "Ética e Compliance",
+                "Matemática Financeira",
+            )
+            rows.extend(_run_fts_query(conn, fts_query, "bancarios", cpa_bank_discs, (), limit * 4))
     finally:
         conn.close()
 

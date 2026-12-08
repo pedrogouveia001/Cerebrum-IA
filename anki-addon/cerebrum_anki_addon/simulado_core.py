@@ -56,6 +56,17 @@ BANCAS_CONFIG: dict[str, dict[str, Any]] = {
             "5 alternativas equilibradas (A, B, C, D, E)."
         ),
     },
+    "ANBIMA": {
+        "style": "mc4",
+        "penalty": False,
+        "label": "ANBIMA (A-D · Nova CPA)",
+        "style_prompt": (
+            "Estilo ANBIMA (Nova CPA 2026): enunciados contextualizados em atendimento bancario/investimentos ou "
+            "cenarios de arvore de decisao/dialogo (conduta do profissional ante suitability, Res. CVM 175, Res. CVM 30, "
+            "PLD/Res. CVM 50, Codigo de Distribuicao ANBIMA e SFN). Use 4 alternativas equilibradas (A, B, C, D), "
+            "apenas 1 correta e 3 distratoras plausiveis, sem pegadinhas artificiais."
+        ),
+    },
 }
 
 _PDF_HREF_RE = re.compile(r"""cerebrum_pdf\|([^|"'<>]+)\|(\d+)""", re.I)
@@ -130,6 +141,8 @@ def init_simulado_db(db_path: Path | str = DEFAULT_SIMULADOS_DB) -> sqlite3.Conn
 
 def _infer_scope(deck_name: str) -> str:
     low = (deck_name or "").lower()
+    if "cpa" in low or "anbima" in low:
+        return "cpa"
     if "banco do brasil" in low or "banc" in low:
         return "bancarios"
     if "ti" in low or "dados" in low or "software" in low or "redes" in low or "seguran" in low:
@@ -362,7 +375,7 @@ def parse_anki_card_to_mc(front_html: str, back_html: str) -> dict[str, Any] | N
         return None
 
     return {
-        "question_style": "mc5",
+        "question_style": "mc5" if "E" in options else "mc4",
         "stem": stem,
         "options": options,
         "correct_option": correct,
@@ -431,15 +444,16 @@ def parse_generated_questions_json(raw_text: str, question_style: str) -> list[d
                 continue
             options = {"C": "Certo", "E": "Errado"}
         else:
+            expected_keys = ("A", "B", "C", "D") if question_style == "mc4" else ("A", "B", "C", "D", "E")
             raw_opts = item.get("options") or item.get("alternativas") or {}
             if not isinstance(raw_opts, dict):
                 continue
             norm_opts: dict[str, str] = {}
-            for k in ("A", "B", "C", "D", "E"):
+            for k in expected_keys:
                 val = raw_opts.get(k) or raw_opts.get(k.lower())
                 if val is not None and str(val).strip():
                     norm_opts[k] = str(val).strip()
-            if not all(k in norm_opts for k in ("A", "B", "C", "D", "E")):
+            if not all(k in norm_opts for k in expected_keys):
                 continue
             if raw_ans not in norm_opts:
                 continue
@@ -502,12 +516,25 @@ def _build_batch_prompt(
             '{"questions":[{"topic":"Nome curto do assunto","stem":"Texto do item para julgar...",'
             '"options":{"C":"Certo","E":"Errado"},"correct_option":"C","explanation":"Justificativa objetiva com $formulas$ se necessario."}]}'
         )
+    elif question_style == "mc4":
+        schema_example = (
+            '{"questions":[{"topic":"Nome curto do assunto","stem":"Enunciado contextualizado ou cenario de arvore de decisao...",'
+            '"options":{"A":"...","B":"...","C":"...","D":"..."},'
+            '"correct_option":"B","explanation":"Porque B esta certa e porque A, C, D estao erradas."}]}'
+        )
     else:
         schema_example = (
             '{"questions":[{"topic":"Nome curto do assunto","stem":"Enunciado completo...",'
             '"options":{"A":"...","B":"...","C":"...","D":"...","E":"..."},'
             '"correct_option":"B","explanation":"Porque B esta certa e porque A, C, D, E estao erradas."}]}'
         )
+
+    anbima_extra = (
+        "- Para ANBIMA (Nova CPA), inclua pelo menos 1 cenario pratico estilo arvore de decisao/dialogo "
+        "quando gerar lote de 3+ questoes.\n"
+        if banca == "ANBIMA"
+        else ""
+    )
 
     strict_note = (
         "\nATENCAO: Na tentativa anterior o JSON veio invalido. Responda EXCLUSIVAMENTE com JSON valido."
@@ -521,6 +548,7 @@ def _build_batch_prompt(
         f"Gere EXATAMENTE {batch_n} questoes ineditas.\n"
         f"{cfg['style_prompt']}\n"
         "REGRAS OBRIGATORIAS:\n"
+        f"{anbima_extra}"
         "- NAO execute comandos, NAO leia arquivos nem use ferramentas.\n"
         "- Ancore os conceitos nos CARDS-SEMENTE e nos TRECHOS DOS PDFs abaixo; nao invente normas revogadas.\n"
         "- Escreva em PT-BR claro. Se usar formulas matematicas, use $...$ (inline) ou $$...$$ (bloco); para dinheiro use R$ 100,00.\n"
@@ -664,14 +692,14 @@ def generate_simulado_questions(
             anki_target = target_cnt // 2
 
         anki_added = 0
-        if anki_target > 0 and q_style == "mc5":
+        if anki_target > 0 and q_style in ("mc5", "mc4"):
             for s in d_seeds:
                 if anki_added >= anki_target:
                     break
                 if s["card_id"] in used_card_ids:
                     continue
                 parsed = parse_anki_card_to_mc(s.get("front_html", ""), s.get("back_html", ""))
-                if not parsed:
+                if not parsed or parsed.get("question_style") != q_style:
                     continue
                 used_card_ids.add(s["card_id"])
                 generated.append(
@@ -682,7 +710,7 @@ def generate_simulado_questions(
                         "discipline_key": dk,
                         "discipline_label": d_label,
                         "topic_label": s.get("topic_label") or "Geral",
-                        "question_style": "mc5",
+                        "question_style": q_style,
                         "stem": parsed["stem"],
                         "options": parsed["options"],
                         "correct_option": parsed["correct_option"],
@@ -945,7 +973,7 @@ def build_anki_card_fields_from_question(q: dict[str, Any]) -> tuple[str, str, l
     stem_html = render_markdown_html(str(q.get("stem") or ""), dark=False)
     opts = q.get("options") or {}
     opt_rows = []
-    for k in ("A", "B", "C", "D", "E", "C", "E") if q.get("question_style") != "ce" else ("C", "E"):
+    for k in ("A", "B", "C", "D", "E") if q.get("question_style") != "ce" else ("C", "E"):
         if k in opts and k not in {r[0] for r in opt_rows}:
             opt_rows.append((k, str(opts[k])))
 

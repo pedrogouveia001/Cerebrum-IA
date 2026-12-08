@@ -73,6 +73,8 @@ PDF_REF_BLOCK_RE = re.compile(r'<div class="cerebrum-pdf-ref".*?</div>', re.S)
 
 def _infer_scope_from_deck(deck_name: str) -> str:
     low = (deck_name or "").lower()
+    if "cpa" in low or "anbima" in low:
+        return "cpa"
     if "banco do brasil" in low:
         return "bancarios"
     if "concursos - ti" in low or "arquivologia" in low:
@@ -229,7 +231,7 @@ class CerebrumRagDock(QDockWidget):
             self.hide()
             return True
         if action == "set_config":
-            if data.get("scope") in ("bancarios", "ti", "todos"):
+            if data.get("scope") in ("bancarios", "cpa", "ti", "todos"):
                 self.selected_scope = str(data["scope"])
             if data.get("model"):
                 self.selected_model = str(data["model"])
